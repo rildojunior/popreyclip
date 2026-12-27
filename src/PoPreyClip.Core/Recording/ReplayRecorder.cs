@@ -135,10 +135,10 @@ internal sealed class ReplayRecorder : IDisposable
         }
 
         var encoder = EncoderSelector.Resolve(_config);
-        var gpuFrames = EncoderSelector.TakesGpuFrames(_config, encoder);
-        var size = Source.IsWindow ? Win32.GetClientSize(Source.Window) : Win32.GetMonitorSize(_config.Video.MonitorIndex);
+        var gpuFrames = !Source.IsTest && EncoderSelector.TakesGpuFrames(_config, encoder);
+        var size = Source.IsTest ? default : Source.IsWindow ? Win32.GetClientSize(Source.Window) : Win32.GetMonitorSize(_config.Video.MonitorIndex);
         var output = OutputSize(_config.Video.Resolution, size);
-        Log.Info(output is { } o
+        Log.Info(Source.IsTest ? "Vídeo: imagem de teste." : output is { } o
             ? $"Vídeo: {size.Width}x{size.Height} reduzido para {o.Width}x{o.Height}, {_config.Video.Fps} FPS, {_config.Video.BitrateMbps} Mbps."
             : $"Vídeo: {size.Width}x{size.Height} no tamanho original, {_config.Video.Fps} FPS, {_config.Video.BitrateMbps} Mbps.");
         Launch("video", BuildVideoArguments(_config, encoder, Source, timeZero, gpuFrames, size), video: true);
@@ -237,7 +237,7 @@ internal sealed class ReplayRecorder : IDisposable
         // Window capture films only the game (no alt-tab, overlays or desktop). Frames arrive when the game draws;
         // width/height -2 keep the size even, which the encoders need. To record smaller, the capture itself shrinks the
         // picture on the video card (scale_aspect), which costs nothing extra.
-        var input = source.IsWindow
+        var input = source.IsTest ? "color=c=black:s=640x360:r=30,realtime" : source.IsWindow
             ? $"gfxcapture=hwnd={(ulong)source.Window}:max_framerate={fps}:capture_cursor={cursor}:" + (output is { } size
                 ? $"width={size.Width}:height={size.Height}:resize_mode=scale_aspect"
                 : "width=-2:height=-2")
@@ -260,7 +260,7 @@ internal sealed class ReplayRecorder : IDisposable
         // capture can't be shrunk on the video card with this FFmpeg (scale_d3d11 refuses its frames), so it is shrunk
         // on that copy; shrinking there is cheaper than copying the full-size picture.
         var shrinkMonitor = !source.IsWindow && output is not null;
-        if (shrinkMonitor || (!isNvenc && !(isAmf && gpuFrames)))
+        if (!source.IsTest && (shrinkMonitor || (!isNvenc && !(isAmf && gpuFrames))))
         {
             var format = encoder.Equals("libx264", StringComparison.OrdinalIgnoreCase) ? "yuv420p" : "nv12";
             var scale = shrinkMonitor ? $"scale=w={output!.Value.Width}:h={output.Value.Height}:flags=fast_bilinear," : "";
@@ -300,8 +300,8 @@ internal sealed class ReplayRecorder : IDisposable
         var args = new List<string> { "-hide_banner", "-loglevel", "warning", "-nostats", "-y" };
         foreach (var pipe in audioPipes)
         {
+            // No -thread_queue_size: FFmpeg 9.1 refuses it on inputs. PipeAudioSink already queues 30 s per track.
             args.AddRange([
-                "-thread_queue_size", "4096",
                 "-f", AudioFormat.FfmpegSampleFormat, "-ar", AudioFormat.SampleRate.ToString(CultureInfo.InvariantCulture),
                 "-ac", AudioFormat.Channels.ToString(CultureInfo.InvariantCulture), "-i", pipe,
             ]);

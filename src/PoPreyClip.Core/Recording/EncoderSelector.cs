@@ -17,6 +17,16 @@ internal static class EncoderSelector
     private static readonly Dictionary<string, bool> DirectInput = new(StringComparer.OrdinalIgnoreCase);
     private static string? _detected;
 
+    /// <summary>Forgets what was detected, because another FFmpeg may support other encoders.</summary>
+    public static void Reset()
+    {
+        lock (Gate)
+        {
+            _detected = null;
+            DirectInput.Clear();
+        }
+    }
+
     public static string Resolve(AppConfig config)
     {
         var configured = config.Video.Encoder;

@@ -1,3 +1,5 @@
+using PoPreyClip.Config;
+using PoPreyClip.Recording;
 using PoPreyClip.Updates;
 
 namespace PoPreyClip.Tests;
@@ -53,6 +55,47 @@ public class FfmpegManagerTests
         {
             Directory.Delete(root, recursive: true);
         }
+    }
+
+    [Theory]
+    [InlineData("ok", "ok", "Install", 0)]
+    [InlineData("fail,fail", "ok", "KeepCurrent", 1)]
+    [InlineData("fail,ok", "ok", "Install", 1)]
+    [InlineData("fail", "fail", "Install", 1)]
+    [InlineData("fail", null, "NoAlternative", 0)]
+    [InlineData("ok", null, "Install", 0)]
+    public async Task A_new_version_is_refused_only_when_the_current_one_does_better(string candidate, string? current, string verdict, int currentRuns)
+    {
+        var results = new Queue<string>(candidate.Split(','));
+        var runs = 0;
+
+        var result = await FfmpegTrial.CompareAsync(
+            () => Task.FromResult(results.Dequeue() == "ok" ? null : "erro"),
+            current is null ? null : () =>
+            {
+                runs++;
+                return Task.FromResult(current == "ok" ? null : "erro");
+            });
+
+        Assert.Equal(verdict, result.Verdict.ToString());
+        Assert.Equal(currentRuns, runs);
+        Assert.Empty(results);
+    }
+
+    [Theory]
+    [InlineData("h264_nvenc")]
+    [InlineData("h264_amf")]
+    [InlineData("libx264")]
+    public void The_trial_never_films_the_screen(string encoder)
+    {
+        var config = new AppConfig();
+        config.Normalize();
+
+        var args = ReplayRecorder.BuildVideoArguments(config, encoder, VideoSource.Test, DateTimeOffset.UtcNow);
+
+        Assert.StartsWith("color=", args[args.IndexOf("-i") + 1]);
+        Assert.DoesNotContain(args, a => a.Contains("ddagrab") || a.Contains("gfxcapture") || a.Contains("hwdownload"));
+        Assert.Contains(encoder, args);
     }
 
     private static void CreateCopy(string root, string version, bool complete)

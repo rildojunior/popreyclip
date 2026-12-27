@@ -20,13 +20,21 @@ public sealed record FfmpegRelease(Version Version, string DownloadUrl, long Siz
 public static class FfmpegManager
 {
     public const string Repository = "GyanD/codexffmpeg";
+
+    /// <summary>
+    /// Version PoPreyClip was last tested with. Installed on a PC without any FFmpeg when the latest one can't record.
+    /// </summary>
+    private const string TestedVersion = "9.1";
     private const string AssetSuffix = "-essentials_build.zip";
     private static readonly HttpClient Http = CreateClient();
     private static readonly SemaphoreSlim Busy = new(1, 1);
     private static double? _progress;
 
-    public static string Root => Path.Combine(
+    public static string Root { get; internal set; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PoPreyClip", "ffmpeg");
+
+    /// <summary>Remembers the version that failed the trial, so its 110 MB are not downloaded again every hour.</summary>
+    private static string RejectedFile => Path.Combine(Root, "recusado.txt");
 
     /// <summary>Raised when a download starts, advances, ends or installs a new version.</summary>
     public static event Action? Changed;
@@ -59,9 +67,12 @@ public static class FfmpegManager
     }
 
     /// <summary>Latest release on GitHub.</summary>
-    public static async Task<FfmpegRelease> GetLatestAsync(CancellationToken cancellationToken = default)
+    public static Task<FfmpegRelease> GetLatestAsync(CancellationToken cancellationToken = default) =>
+        GetReleaseAsync("latest", cancellationToken);
+
+    private static async Task<FfmpegRelease> GetReleaseAsync(string release, CancellationToken cancellationToken)
     {
-        using var response = await Http.GetAsync($"https://api.github.com/repos/{Repository}/releases/latest", cancellationToken);
+        using var response = await Http.GetAsync($"https://api.github.com/repos/{Repository}/releases/{release}", cancellationToken);
         response.EnsureSuccessStatusCode();
         return ParseRelease(await response.Content.ReadAsStringAsync(cancellationToken));
     }
@@ -97,9 +108,10 @@ public static class FfmpegManager
 
     /// <summary>
     /// Installs the latest FFmpeg when there is no copy yet or a newer one exists. Returns the installed version,
-    /// or null when nothing changed. Only one check runs at a time.
+    /// or null when nothing changed. A version that can't record on this PC is refused and the current one stays; it is
+    /// tried again when PoPreyClip itself is updated or with <paramref name="retryRejected"/>. Only one check runs at a time.
     /// </summary>
-    public static async Task<Version?> UpdateAsync(CancellationToken cancellationToken = default)
+    public static async Task<Version?> UpdateAsync(AppConfig config, bool retryRejected = false, CancellationToken cancellationToken = default)
     {
         if (!await Busy.WaitAsync(0, cancellationToken))
         {
@@ -115,10 +127,20 @@ public static class FfmpegManager
                 return null;
             }
 
-            Log.Info($"Baixando o FFmpeg {latest.Version} ({latest.Size / 1048576} MB)...");
-            await InstallAsync(latest, cancellationToken);
-            Log.Info($"FFmpeg {latest.Version} instalado. As próximas gravações já usam essa versão.");
-            return latest.Version;
+            if (!retryRejected && RejectedVersion == latest.Version)
+            {
+                return null;
+            }
+
+            var verdict = await InstallAsync(latest, config, cancellationToken);
+            if (verdict == TrialVerdict.NoAlternative)
+            {
+                var tested = await GetReleaseAsync("tags/" + TestedVersion, cancellationToken);
+                await InstallAsync(tested, config, cancellationToken, always: true);
+                return tested.Version;
+            }
+
+            return verdict == TrialVerdict.Install ? latest.Version : null;
         }
         finally
         {
@@ -127,8 +149,47 @@ public static class FfmpegManager
         }
     }
 
-    private static async Task InstallAsync(FfmpegRelease release, CancellationToken cancellationToken)
+    /// <summary>
+    /// Version refused by this version of PoPreyClip, or null. A newer PoPreyClip may know how to use it, so the note
+    /// only counts for the app version that wrote it.
+    /// </summary>
+    public static Version? RejectedVersion
     {
+        get
+        {
+            try
+            {
+                var parts = File.Exists(RejectedFile) ? File.ReadAllText(RejectedFile).Trim().Split('|') : [];
+                return parts.Length == 2 && parts[1] == UpdateService.CurrentVersion.ToString() && Version.TryParse(parts[0], out var version)
+                    ? version
+                    : null;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return null;
+            }
+        }
+    }
+
+    /// <summary>Tries the new copy in <paramref name="directory"/> against the FFmpeg in use.</summary>
+    private static Task<(TrialVerdict Verdict, string? Problem)> TryOutAsync(string directory, AppConfig config)
+    {
+        var ffmpeg = Path.Combine(directory, "ffmpeg.exe");
+        var ffprobe = Path.Combine(directory, "ffprobe.exe");
+        var (currentFfmpeg, currentFfprobe) = (config.FfmpegExe, config.FfprobeExe);
+        var hasCurrent = File.Exists(currentFfmpeg) && File.Exists(currentFfprobe);
+        var probing = ConfigStore.Clone(config);
+        probing.FfmpegPath = hasCurrent ? currentFfmpeg : ffmpeg;
+        var encoder = EncoderSelector.Resolve(probing);
+        return FfmpegTrial.CompareAsync(
+            () => FfmpegTrial.RunAsync(ffmpeg, ffprobe, config, encoder),
+            hasCurrent ? () => FfmpegTrial.RunAsync(currentFfmpeg, currentFfprobe, config, encoder) : null);
+    }
+
+    /// <param name="always">Install even if the trial fails: there is nothing better to offer.</param>
+    internal static async Task<TrialVerdict> InstallAsync(FfmpegRelease release, AppConfig config, CancellationToken cancellationToken, bool always = false)
+    {
+        Log.Info($"Baixando o FFmpeg {release.Version} ({release.Size / 1048576} MB)...");
         Directory.CreateDirectory(Root);
         var zip = Path.Combine(Root, $"download-{release.Version}.zip");
         var staging = Path.Combine(Root, $"{release.Version}.tmp");
@@ -162,12 +223,30 @@ public static class FfmpegManager
                 throw new InvalidDataException("O FFmpeg baixado não abriu neste PC.");
             }
 
+            SetProgress(1);
+            Log.Info($"Testando o FFmpeg {release.Version} com uma gravação curta...");
+            var (verdict, problem) = await Task.Run(() => TryOutAsync(staging, config), cancellationToken);
+            if (problem is not null)
+            {
+                Log.Warn($"O FFmpeg {release.Version} falhou no teste: {problem}");
+            }
+
+            // The tested version itself has no better replacement, so it is installed anyway.
+            if (!always && verdict != TrialVerdict.Install && release.Version != Version.Parse(TestedVersion))
+            {
+                File.WriteAllText(RejectedFile, $"{release.Version}|{UpdateService.CurrentVersion}");
+                Log.Warn(verdict == TrialVerdict.KeepCurrent
+                    ? $"O FFmpeg {release.Version} não foi instalado. O PoPreyClip continua com o que já funciona."
+                    : $"O FFmpeg {release.Version} não foi instalado. Usando a versão {TestedVersion}, já testada.");
+                return verdict;
+            }
+
             if (Directory.Exists(target))
             {
                 Directory.Delete(target, recursive: true);
             }
 
-            Directory.Move(staging, target);
+            await MoveAsync(staging, target, cancellationToken);
         }
         finally
         {
@@ -185,9 +264,29 @@ public static class FfmpegManager
         }
 
         ToolLocator.Reset();
+        EncoderSelector.Reset();
         RemoveOldVersions();
+        Log.Info($"FFmpeg {release.Version} instalado. As próximas gravações já usam essa versão.");
         Changed?.Invoke();
         Installed?.Invoke(release.Version);
+        return TrialVerdict.Install;
+    }
+
+    /// <summary>Windows or an antivirus may hold the .exe for a moment after the trial.</summary>
+    private static async Task MoveAsync(string source, string target, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                Directory.Move(source, target);
+                return;
+            }
+            catch (Exception ex) when (attempt < 10 && (ex is IOException or UnauthorizedAccessException))
+            {
+                await Task.Delay(500, cancellationToken);
+            }
+        }
     }
 
     private static async Task DownloadAsync(FfmpegRelease release, string target, CancellationToken cancellationToken)

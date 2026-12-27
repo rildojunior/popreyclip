@@ -9,6 +9,11 @@ internal readonly record struct VideoSource(IntPtr Window, string Description)
 
     public static VideoSource ForWindow(IntPtr window, string gameName) => new(window, $"janela de {gameName}");
 
+    /// <summary>A black picture instead of the screen, to try out an FFmpeg (see <see cref="FfmpegTrial"/>).</summary>
+    public static VideoSource Test { get; } = new(IntPtr.Zero, "teste") { IsTest = true };
+
+    public bool IsTest { get; private init; }
+
     public bool IsWindow => Window != IntPtr.Zero;
 }
 

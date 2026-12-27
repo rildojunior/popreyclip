@@ -33,6 +33,8 @@ public class RecordingTests
         Assert.Contains("1:a", args);
         Assert.Contains("segment", args);
         Assert.Contains("a%06d.ts", args);
+        // FFmpeg 9.1 stopped accepting this option before an input, and recording did not start.
+        Assert.DoesNotContain("-thread_queue_size", args);
         Assert.DoesNotContain(args, a => a.Contains("ddagrab") || a.Contains("gfxcapture"));
     }
 

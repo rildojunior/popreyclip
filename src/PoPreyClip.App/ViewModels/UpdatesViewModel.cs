@@ -67,12 +67,14 @@ public sealed class UpdatesViewModel : ObservableObject
 
     /// <summary>Which FFmpeg the recordings use.</summary>
     public string FfmpegText => FfmpegManager.InstalledVersion is { } version
-        ? $"FFmpeg {version.ToString(3)}"
+        ? $"FFmpeg {version}"
         : File.Exists(_store.Current.FfmpegExe) ? "FFmpeg instalado no PC" : "FFmpeg não encontrado";
 
     public string FfmpegStatus => FfmpegManager.Progress is { } progress
-        ? $"Baixando o FFmpeg... {progress:P0}"
-        : _ffmpegStatus ?? (FfmpegManager.InstalledVersion is null
+        ? progress < 1 ? $"Baixando o FFmpeg... {progress:P0}" : "Testando o FFmpeg novo com uma gravação curta..."
+        : _ffmpegStatus ?? (FfmpegManager.RejectedVersion is { } rejected && FfmpegManager.InstalledVersion is var current && (current is null || rejected > current)
+            ? $"O FFmpeg {rejected} não passou no teste de gravação deste PC. O PoPreyClip continua com o que funciona."
+            : FfmpegManager.InstalledVersion is null
             ? "O PoPreyClip baixa o FFmpeg (cerca de 110 MB) e passa a mantê-lo atualizado sozinho."
             : "Usado para gravar. É atualizado sozinho junto com o app.");
 
@@ -86,8 +88,8 @@ public sealed class UpdatesViewModel : ObservableObject
     {
         try
         {
-            var installed = await Task.Run(() => FfmpegManager.UpdateAsync());
-            _ffmpegStatus = installed is not null ? $"FFmpeg atualizado para a versão {installed.ToString(3)}." : null;
+            var installed = await Task.Run(() => FfmpegManager.UpdateAsync(_store.Current, retryRejected: manual));
+            _ffmpegStatus = installed is not null ? $"FFmpeg atualizado para a versão {installed}." : null;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or IOException or InvalidDataException or UnauthorizedAccessException or KeyNotFoundException or System.ComponentModel.Win32Exception)
         {
