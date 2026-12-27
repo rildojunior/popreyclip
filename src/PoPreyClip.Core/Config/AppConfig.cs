@@ -110,6 +110,9 @@ public sealed class AppConfig
     /// <summary>Desktop app: save a clip by saying the assistant's name and a command, e.g. "Oni, clipa isso".</summary>
     public VoiceConfig Voice { get; set; } = new();
 
+    /// <summary>Desktop app: lets other programs on this PC (Stream Deck, OBS...) talk to PoPreyClip.</summary>
+    public IntegrationConfig Integration { get; set; } = new();
+
     /// <summary>Treat any fullscreen or borderless foreground app as a game, even if it is not listed in <see cref="Games"/>.</summary>
     public bool DetectFullscreenApps { get; set; } = true;
 
@@ -171,6 +174,8 @@ public sealed class AppConfig
         Audio ??= new AudioConfig();
         Voice ??= new VoiceConfig();
         Voice.Normalize();
+        Integration ??= new IntegrationConfig();
+        Integration.Normalize();
         Video.Capture = string.Equals(Video.Capture, VideoConfig.CaptureMonitor, StringComparison.OrdinalIgnoreCase)
             ? VideoConfig.CaptureMonitor
             : VideoConfig.CaptureGameWindow;
@@ -319,6 +324,30 @@ public sealed class VoiceConfig
 
     private static List<string> Clean(List<string>? items) =>
         (items ?? []).Select(PoPreyClip.Voice.VoicePhrases.Normalize).Where(t => t.Length > 0).Distinct().ToList();
+}
+
+/// <summary>Local WebSocket for other programs. See docs/INTEGRACAO.md.</summary>
+public sealed class IntegrationConfig
+{
+    public const int DefaultPort = 47821;
+    public const int MinPort = 1024;
+    public const int MaxPort = 65535;
+
+    public bool Enabled { get; set; }
+
+    /// <summary>Also accept commands (save a clip, screenshot, turn capture on or off); off means read only.</summary>
+    public bool AllowCommands { get; set; }
+
+    public int Port { get; set; } = DefaultPort;
+
+    /// <summary>Access key other programs must send. Created the first time the option is turned on.</summary>
+    public string Key { get; set; } = "";
+
+    public void Normalize()
+    {
+        Port = Port is >= MinPort and <= MaxPort ? Port : DefaultPort;
+        Key = Key?.Trim() ?? "";
+    }
 }
 
 public static class AudioSourceIds

@@ -78,6 +78,7 @@ public sealed class SettingsViewModel : ObservableObject
             new("atalhos", "Atalhos e voz", GoToSection),
             new("avisos", "Avisos e sons", GoToSection),
             new("jogos", "Jogos", GoToSection),
+            new("integracoes", "Integrações", GoToSection),
             new("atualizacoes", "Atualizações", GoToSection),
         ];
         CurrentSection = Sections[0].Id;
@@ -88,7 +89,7 @@ public sealed class SettingsViewModel : ObservableObject
 
     // ---- Sections ----
 
-    /// <summary>The six groups of the page, listed in the sidebar while the settings page is open.</summary>
+    /// <summary>The seven groups of the page, listed in the sidebar while the settings page is open.</summary>
     public IReadOnlyList<SettingsSection> Sections { get; }
 
     /// <summary>Asks the page to scroll to a group (the sidebar list was clicked).</summary>
@@ -687,6 +688,9 @@ public sealed class SettingsViewModel : ObservableObject
 
     /// <summary>"Comando de voz" card.</summary>
     public VoiceCommandsViewModel? Voice { get; init; }
+
+    /// <summary>"Conexão com outros aplicativos" card.</summary>
+    public IntegrationViewModel? Integration { get; init; }
 
     /// <summary>Update checks shown in the "Atualizações" card (shared with the banner).</summary>
     public UpdatesViewModel? Updates { get; init; }

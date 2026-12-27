@@ -8,6 +8,7 @@ using PoPreyClip.Clips;
 using PoPreyClip.Config;
 using PoPreyClip.Games;
 using PoPreyClip.Hotkeys;
+using PoPreyClip.Integration;
 using PoPreyClip.Library;
 using PoPreyClip.Session;
 using PoPreyClip.Voice;
@@ -29,7 +30,7 @@ public sealed record LogLine(string Time, string Message, LogLevel Level)
     public bool IsWarning => Level == LogLevel.Warning;
 }
 
-public sealed class MainViewModel : ObservableObject, IDisposable
+public sealed class MainViewModel : ObservableObject, IIntegrationHost, IDisposable
 {
     private const int MaxLogLines = 150;
     private readonly ConfigStore _store;
@@ -39,6 +40,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly DispatcherTimer _toastTimer;
     private readonly ClipSoundPlayer _sounds = new();
     private readonly VoiceClipTrigger _voice;
+    private readonly IntegrationServer _integration;
     private AppPage _page = AppPage.Home;
     private bool _isRecording;
     private bool _isBusy;
@@ -73,10 +75,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         };
         Updates = new UpdatesViewModel(store, exitForUpdate);
         _voice = new VoiceClipTrigger(store, session);
+        _integration = new IntegrationServer(store, this, PoPreyClip.Updates.UpdateService.CurrentVersion.ToString(3));
         Settings = new SettingsViewModel(store, SetHotkey, _sounds)
         {
             Updates = Updates,
             Voice = new VoiceCommandsViewModel(store, _voice, _dispatcher),
+            Integration = new IntegrationViewModel(store, _integration, _dispatcher),
         };
         Settings.SectionNavigationRequested += () => Page = AppPage.Settings;
 
@@ -156,6 +160,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _session.ClipFailed += info => _dispatcher.InvokeAsync(() => ClipFailed?.Invoke(info));
         _session.ScreenshotSaved += info => _dispatcher.InvokeAsync(() => OnScreenshotSaved(info));
         _session.Failed += message => _dispatcher.InvokeAsync(() => ErrorMessage = message);
+        // Straight from the session's threads: publishing only queues the message.
+        _session.RecordingChanged += _ => _integration.PublishState();
+        _session.GameChanged += _ => _integration.PublishState();
+        _session.ClipStarted += game => _integration.PublishEvent("clip-started", game);
+        _session.ClipSaved += info => _integration.PublishEvent("clip-saved", info.Game, info.Path);
+        _session.ClipFailed += info => _integration.PublishEvent("clip-failed", info.Game, reason: info.Reason);
+        _session.ScreenshotSaved += info => _integration.PublishEvent("screenshot-saved", info.Game, info.Path);
+        _session.Failed += message => _integration.PublishEvent("capture-failed", reason: message);
         _store.Changed += _ => _dispatcher.InvokeAsync(() =>
         {
             OnPropertyChanged(nameof(HotkeyHint));
@@ -502,6 +514,66 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Opens the connection for other programs, if the user turned it on.</summary>
+    public void StartIntegration() => _integration.Start();
+
+    /// <summary>Same three states as the home page. Read from any thread.</summary>
+    IntegrationState IIntegrationHost.State => new(
+        _session.IsRecording ? "active" : _store.Current.AutoRecordGames ? "waiting" : "off",
+        _session.CurrentGame?.DisplayName,
+        _store.Current.ClipSeconds);
+
+    async Task<IntegrationResult> IIntegrationHost.ExecuteAsync(string command)
+    {
+        switch (command)
+        {
+            case "save-clip":
+                if (!_session.IsRecording)
+                {
+                    return IntegrationResult.Fail("capture-off", "A captura de clipes está desativada.");
+                }
+
+                if (_session.IsInClipCooldown)
+                {
+                    return IntegrationResult.Fail("cooldown", "Outro clipe foi pedido há menos de 2 segundos.");
+                }
+
+                return await _session.SaveClipAsync() is { } clip
+                    ? new IntegrationResult(true, clip)
+                    : IntegrationResult.Fail("failed", "O clipe não foi salvo.");
+            case "screenshot":
+                // Like the hotkey: the screen exactly as it is.
+                return await _session.SaveScreenshotAsync() is { } screenshot
+                    ? new IntegrationResult(true, screenshot)
+                    : IntegrationResult.Fail("failed", "A captura de tela não foi salva.");
+            default:
+                return await (await _dispatcher.InvokeAsync(() => SetRecordingAsync(command switch
+                {
+                    "start-capture" => true,
+                    "stop-capture" => false,
+                    _ => !_session.IsRecording,
+                })));
+        }
+    }
+
+    /// <summary>Goes through the same path as the button, so the window shows the change and any error.</summary>
+    private async Task<IntegrationResult> SetRecordingAsync(bool on)
+    {
+        if (IsBusy)
+        {
+            return IntegrationResult.Fail("busy", "A captura de clipes está ligando ou desligando.");
+        }
+
+        if (_session.IsRecording != on)
+        {
+            await ToggleRecordingAsync();
+        }
+
+        return _session.IsRecording == on
+            ? new IntegrationResult(true)
+            : IntegrationResult.Fail("failed", ErrorMessage ?? "Não foi possível mudar a captura de clipes.");
+    }
+
     public async Task ToggleRecordingAsync()
     {
         if (IsBusy)
@@ -687,6 +759,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         Log.Logged -= OnLogged;
         _toastTimer.Stop();
+        _integration.Dispose();
         _voice.Dispose();
     }
 }

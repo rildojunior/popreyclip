@@ -629,6 +629,74 @@
                 </StackPanel>
             </Border>
 
+            <!-- ===== Integrações ===== -->
+            <TextBlock x:Name="Group_integracoes" Tag="integracoes" Text="Integrações" Style="{StaticResource GroupTitle}" />
+
+            <!-- Connection for other programs -->
+            <Border Style="{StaticResource Card}" DataContext="{Binding Integration}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE71B;" FontFamily="{StaticResource IconFont}" FontSize="18" Foreground="{StaticResource AccentTextBrush}" VerticalAlignment="Center" />
+                        <TextBlock Text="Conexão com outros aplicativos" Style="{StaticResource SectionText}" Margin="12,0,0,0" />
+                    </StackPanel>
+                    <TextBlock Text="Para usar o PoPreyClip com um plugin do Stream Deck, o OBS ou outro programa deste PC. Nada é enviado para a internet."
+                               Style="{StaticResource HintText}" Margin="0,6,0,16" />
+                    <DockPanel>
+                        <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding Enabled}" />
+                        <StackPanel Style="{StaticResource RowLabel}">
+                            <TextBlock Text="Permitir que outros aplicativos se conectem" Style="{StaticResource LabelText}" />
+                            <TextBlock Text="Quem tiver a chave de acesso vê se a captura está ativa, qual jogo está aberto e quando um clipe ou captura de tela é salvo, com o caminho do arquivo." Style="{StaticResource HintText}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBlock Text="{Binding Status}" Style="{StaticResource HintText}" Foreground="{StaticResource AccentTextBrush}" Margin="0,8,0,0"
+                               Visibility="{Binding Status, Converter={StaticResource NotEmptyToVisibility}}" />
+                    <TextBlock Text="{Binding Error}" Foreground="{StaticResource DangerBrush}" FontSize="12.5" Margin="0,8,0,0" TextWrapping="Wrap"
+                               Visibility="{Binding Error, Converter={StaticResource NotEmptyToVisibility}}" />
+
+                    <StackPanel Visibility="{Binding Enabled, Converter={StaticResource BoolToVisibility}}">
+                        <Border Style="{StaticResource Divider}" />
+                        <DockPanel>
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding AllowCommands}" />
+                            <StackPanel Style="{StaticResource RowLabel}">
+                                <TextBlock Text="Permitir também comandos" Style="{StaticResource LabelText}" />
+                                <TextBlock Text="Deixa os aplicativos conectados salvarem clipes, capturarem a tela e ativarem ou desativarem a captura de clipes. Desligado, eles só leem as informações." Style="{StaticResource HintText}" />
+                            </StackPanel>
+                        </DockPanel>
+                        <Border Style="{StaticResource Divider}" />
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="Copiar chave" Command="{Binding CopyKeyCommand}" />
+                                <Button Content="Criar chave nova" Margin="8,0,0,0" Command="{Binding NewKeyCommand}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource RowLabel}">
+                                <TextBlock Text="Chave de acesso" Style="{StaticResource LabelText}" />
+                                <TextBlock Text="Funciona como uma senha: só passe para aplicativos em que você confia. Criar uma nova desconecta todos." Style="{StaticResource HintText}" />
+                            </StackPanel>
+                        </DockPanel>
+                        <Border Style="{StaticResource Divider}" />
+                        <DockPanel>
+                            <TextBox DockPanel.Dock="Right" Width="110" MaxLength="5" HorizontalContentAlignment="Center" VerticalAlignment="Center"
+                                     Text="{Binding PortText, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="Porta" />
+                            <StackPanel Style="{StaticResource RowLabel}">
+                                <TextBlock Text="Porta" Style="{StaticResource LabelText}" />
+                                <TextBlock Text="Só mude se outro programa já usar esta. O endereço para conectar é:" Style="{StaticResource HintText}" />
+                                <TextBlock Text="{Binding Address}" Style="{StaticResource HintText}" FontFamily="Consolas" />
+                            </StackPanel>
+                        </DockPanel>
+                        <TextBlock Text="{Binding Notice}" Style="{StaticResource HintText}" Foreground="{StaticResource AccentTextBrush}" Margin="0,10,0,0"
+                                   Visibility="{Binding Notice, Converter={StaticResource NotEmptyToVisibility}}" />
+                    </StackPanel>
+                    <Border Style="{StaticResource Divider}" />
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Abrir guia" Command="{Binding OpenGuideCommand}" VerticalAlignment="Center" />
+                        <StackPanel Style="{StaticResource RowLabel}">
+                            <TextBlock Text="Como usar" Style="{StaticResource LabelText}" />
+                            <TextBlock Text="1. Ligue a conexão. 2. Copie a chave de acesso. 3. Cole no plugin ou aplicativo que vai se conectar. O guia no GitHub explica como criar a sua própria integração." Style="{StaticResource HintText}" />
+                        </StackPanel>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
             <!-- ===== Atualizações ===== -->
             <TextBlock x:Name="Group_atualizacoes" Tag="atualizacoes" Text="Atualizações" Style="{StaticResource GroupTitle}" />
 

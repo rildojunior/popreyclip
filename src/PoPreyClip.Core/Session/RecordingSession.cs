@@ -77,6 +77,10 @@ public sealed class RecordingSession : IDisposable
 
     public bool IsRecording => _pipeline is not null;
 
+    /// <summary>A clip was asked for less than <see cref="ClipCooldown"/> ago, so another request would be ignored.</summary>
+    public bool IsInClipCooldown =>
+        Environment.TickCount64 - Interlocked.Read(ref _lastClipRequestTick) < (long)ClipCooldown.TotalMilliseconds;
+
     public DetectedGame? CurrentGame => _detector.CurrentGame;
 
     public string ClipGameName => _detector.ClipGameName;

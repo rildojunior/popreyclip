@@ -38,7 +38,7 @@ public partial class SettingsView : UserControl
     }
 
     private IEnumerable<FrameworkElement> GroupTitles =>
-        new[] { Group_geral, Group_captura, Group_atalhos, Group_avisos, Group_jogos, Group_atualizacoes };
+        new[] { Group_geral, Group_captura, Group_atalhos, Group_avisos, Group_jogos, Group_integracoes, Group_atualizacoes };
 
     /// <summary>Distance from the top of the scrolled content to the group title.</summary>
     private double OffsetOf(FrameworkElement title) =>

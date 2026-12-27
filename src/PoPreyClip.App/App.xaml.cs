@@ -128,6 +128,7 @@ public partial class App : Application
         }
 
         _viewModel.StartOnLaunch();
+        _viewModel.StartIntegration();
         _viewModel.Updates.Start();
         _ = PoPreyClip.Updates.UpdateService.CleanupAfterUpdateAsync();
         if (justUpdated)

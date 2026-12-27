@@ -46,6 +46,7 @@ Uma pasta para cada jogo, áudio separado por aplicativo e capturas de tela com 
 - 🎙️ **Comando de voz:** diga **"Oni, clipa isso"** para salvar um clipe sem tirar a mão do jogo, mesmo com o jogo na frente. Entende qualquer palavra, então o nome do assistente e os comandos podem ser gírias ou nomes inventados. É reconhecido no seu PC, sem internet, e vem desligado.
 - ⌨️ **Atalhos configuráveis:** funcionam dentro do jogo, mesmo com Shift, Ctrl ou Alt segurados, e podem ser trocados nas configurações.
 - 🔔 **Aviso na tela e som:** ao salvar um clipe ou uma captura, um aviso verde aparece no canto superior direito por cima do jogo, sem tirar o foco, junto com um som curto. No clipe, os dois vêm no instante em que você aperta a tecla, enquanto o arquivo termina de ser salvo em segundo plano. Se algo der errado ao salvar, um aviso vermelho **Clipe não salvo** explica o motivo. Aviso e som podem ser trocados ou desligados.
+- 🔌 **Conexão com outros aplicativos (opcional):** um plugin do Stream Deck, o OBS ou um programa seu pode ver se a captura está ativa, qual jogo está aberto e quando um clipe é salvo, e também pedir clipes e capturas de tela. Vem desligada. Veja [como conectar](docs/INTEGRACAO.md).
 - 🖥️ **Fica na bandeja:** ao fechar a janela, ele continua gravando ao lado do relógio.
 - 🚀 **Inicia com o Windows (opcional):** abre sozinho ao ligar o PC, já escondido na bandeja.
 - 🔄 **Atualização automática:** avisa quando sai uma versão nova e se atualiza com um clique.
@@ -174,7 +175,7 @@ Na tela **Áudio**:
 
 ### Mudar a pasta, os atalhos e o vídeo
 
-As opções ficam numa página só, separadas em seis grupos: **Geral**, **Captura**, **Atalhos e voz**, **Avisos e sons**, **Jogos** e **Atualizações**. Ao abrir **Configurações**, os grupos aparecem embaixo dele no menu da esquerda: clique em um para ir direto até ele. O grupo que você está vendo fica destacado.
+As opções ficam numa página só, separadas em sete grupos: **Geral**, **Captura**, **Atalhos e voz**, **Avisos e sons**, **Jogos**, **Integrações** e **Atualizações**. Ao abrir **Configurações**, os grupos aparecem embaixo dele no menu da esquerda: clique em um para ir direto até ele. O grupo que você está vendo fica destacado.
 
 Na tela **Configurações** você troca:
 
@@ -189,6 +190,18 @@ Na tela **Configurações** você troca:
 - o que acontece ao fechar a janela;
 - **Iniciar com o Windows**, em **Geral → Comportamento**, para o app abrir sozinho ao ligar o PC;
 - o comando de voz, em **Atalhos e voz → Comando de voz**.
+
+### Conectar outros aplicativos
+
+Para usar o PoPreyClip com um plugin do Stream Deck, o OBS ou outro programa do mesmo PC:
+
+1. Ligue **Permitir que outros aplicativos se conectem** em **Configurações → Integrações**.
+2. Para o aplicativo também salvar clipes, capturar a tela e ativar ou desativar a captura de clipes, ligue **Permitir também comandos**. Sem isso, ele só lê as informações.
+3. Clique em **Copiar chave** e cole a chave de acesso no aplicativo.
+
+A chave funciona como uma senha: só passe para aplicativos em que você confia. **Criar chave nova** desconecta todos. Só programas do seu PC conseguem se conectar, e páginas da internet são recusadas.
+
+Quer criar a sua própria integração? O endereço, as mensagens e um exemplo estão no [guia de integração](docs/INTEGRACAO.md).
 
 ### Sair de verdade
 
@@ -346,7 +359,7 @@ O fluxo está em [`.github/workflows/release.yml`](.github/workflows/release.yml
 
 ## 🔒 Privacidade
 
-O PoPreyClip funciona 100% no seu computador. Ele não tem conta, não envia nada para a internet (nem o comando de voz, que é reconhecido no próprio PC) e só grava o que fica no buffer temporário enquanto você não salva um clipe.
+O PoPreyClip funciona 100% no seu computador. Ele não tem conta, não envia nada para a internet (nem o comando de voz, que é reconhecido no próprio PC) e só grava o que fica no buffer temporário enquanto você não salva um clipe. A conexão com outros aplicativos vem desligada e, quando ligada, só aceita programas do próprio PC que tenham a chave de acesso.
 
 As configurações ficam em `%APPDATA%\PoPreyClip\config.json` e os logs em `%LOCALAPPDATA%\PoPreyClip\logs`.
 
