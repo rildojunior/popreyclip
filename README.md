@@ -250,7 +250,7 @@ O PoPreyClip baixa o FFmpeg sozinho na primeira vez que abre. Se aparecer essa m
 <details>
 <summary><b>O jogo não foi detectado e o clipe foi para "Unknown Game"</b></summary>
 
-O PoPreyClip reconhece jogos em tela cheia ou janela sem borda. Se o seu jogo não for detectado, adicione-o em **Configurações → Jogos → Jogos e apps vigiados**: com o jogo aberto, escolha a janela dele na lista, confira o nome e clique em **Vigiar**. Daí em diante ele é reconhecido assim que abrir.
+O PoPreyClip reconhece sozinho, em qualquer modo de janela, o Roblox, o Minecraft e os jogos instalados pela Steam ou pela Epic. Os demais contam quando ficam alguns segundos em tela cheia ou janela sem borda. Se o seu jogo não for detectado, adicione-o em **Configurações → Jogos → Jogos e apps vigiados**: com o jogo aberto, escolha a janela dele na lista, confira o nome e clique em **Vigiar**. Daí em diante ele é reconhecido assim que abrir.
 </details>
 
 <details>

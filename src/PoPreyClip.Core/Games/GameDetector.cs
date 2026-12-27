@@ -7,24 +7,53 @@ namespace PoPreyClip.Games;
 
 public sealed record DetectedGame(int ProcessId, string ExeName, string DisplayName);
 
+/// <summary>What detection needs to know about the window in the foreground.</summary>
+internal sealed record ForegroundApp(int ProcessId, string Path, string Title, int Width, int Height, bool IsFullscreen);
+
 /// <summary>
 /// Tracks the active game. A foreground app counts as a game when its executable is listed in the config,
-/// or when it covers the whole monitor and fullscreen detection is enabled. The last game stays active while
-/// the player alt-tabs, until its process exits.
+/// when it is a well known game or one installed by a game store (in any window mode), or, with fullscreen
+/// detection enabled, when it keeps covering the whole monitor for a few seconds. The last game stays active
+/// while the player alt-tabs, until its process exits.
 /// </summary>
 public sealed class GameDetector(Func<AppConfig> config)
 {
+    /// <summary>How long an unknown app must stay fullscreen to count: a passing moment is not a game.</summary>
+    internal const int FullscreenConfirmationMs = 5000;
+
+    /// <summary>Smaller windows of a store game are splash screens, error boxes and the like.</summary>
+    private const int MinStoreWindowWidth = 640;
+    private const int MinStoreWindowHeight = 360;
+
+    /// <summary>Games often played in a window, which fullscreen detection alone would miss.</summary>
+    private static readonly Dictionary<string, string> KnownGames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["RobloxPlayerBeta.exe"] = "Roblox",
+        ["Minecraft.Windows.exe"] = "Minecraft",
+    };
+
+    /// <summary>Tools sold on Steam: folders under steamapps\common that are not games.</summary>
+    private static readonly HashSet<string> SteamTools = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "wallpaper_engine", "SteamVR", "Blender", "OBS Studio", "Soundpad", "Lossless Scaling", "Aseprite",
+        "VTube Studio", "Steamworks Shared", "Steam Controller Configs",
+    };
+
     /// <summary>
     /// Windows overlays that cover the whole screen for a moment but are never games, whatever the user's ignore
-    /// list says: the Snipping Tool overlay (Windows+Shift+S) and the Xbox Game Bar (Windows+G).
+    /// list says: the Snipping Tool overlay (Windows+Shift+S) and the Xbox Game Bar (Windows+G). The Claude app
+    /// is here too: it was mistaken for a game.
     /// </summary>
     private static readonly HashSet<string> SystemOverlays = new(StringComparer.OrdinalIgnoreCase)
     {
         "SnippingTool.exe", "ScreenClippingHost.exe", "ScreenSketch.exe", "GameBar.exe", "GameBarFTServer.exe",
+        "claude.exe",
     };
 
     private readonly object _gate = new();
     private DetectedGame? _current;
+    private int _fullscreenPid;
+    private long _fullscreenSince;
 
     public DetectedGame? CurrentGame
     {
@@ -50,18 +79,13 @@ public sealed class GameDetector(Func<AppConfig> config)
             next = null;
         }
 
-        var foreground = Win32.GetForegroundWindow();
-        if (foreground != IntPtr.Zero)
+        if (ReadForegroundApp() is { } app && app.ProcessId != Environment.ProcessId && app.ProcessId != next?.ProcessId)
         {
-            Win32.GetWindowThreadProcessId(foreground, out var pid);
-            if (pid != 0 && pid != Environment.ProcessId && (next is null || next.ProcessId != (int)pid))
-            {
-                var candidate = TryDetect(cfg, foreground, (int)pid);
-                if (candidate is not null)
-                {
-                    next = candidate;
-                }
-            }
+            next = Detect(cfg, app, Environment.TickCount64) ?? next;
+        }
+        else
+        {
+            _fullscreenPid = 0;
         }
 
         // Games and watched apps from the list count as soon as they are running, even in the background.
@@ -106,29 +130,116 @@ public sealed class GameDetector(Func<AppConfig> config)
         return null;
     }
 
-    private static DetectedGame? TryDetect(AppConfig cfg, IntPtr hwnd, int pid)
+    private static ForegroundApp? ReadForegroundApp()
     {
-        var path = Win32.GetProcessPath(pid);
-        if (path is null)
+        var hwnd = Win32.GetForegroundWindow();
+        if (hwnd == IntPtr.Zero)
         {
             return null;
         }
 
-        var exe = Path.GetFileName(path);
-        if (cfg.Games.TryGetValue(exe, out var knownName))
-        {
-            return new DetectedGame(pid, exe, knownName);
-        }
-
-        if (!cfg.DetectFullscreenApps ||
-            IsIgnored(cfg, exe) ||
-            path.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows), StringComparison.OrdinalIgnoreCase) ||
-            !Win32.IsFullscreen(hwnd))
+        Win32.GetWindowThreadProcessId(hwnd, out var pid);
+        if (pid == 0 || Win32.GetProcessPath((int)pid) is not { } path || !Win32.GetWindowRect(hwnd, out var rect))
         {
             return null;
         }
 
-        return new DetectedGame(pid, exe, ResolveDisplayName(hwnd, path));
+        return new ForegroundApp((int)pid, path, Win32.GetWindowTitle(hwnd),
+            rect.Right - rect.Left, rect.Bottom - rect.Top, Win32.IsFullscreen(hwnd));
+    }
+
+    /// <summary>Whether the foreground app is a game. <paramref name="now"/> is in milliseconds.</summary>
+    internal DetectedGame? Detect(AppConfig cfg, ForegroundApp app, long now)
+    {
+        var fullscreenPid = _fullscreenPid;
+        _fullscreenPid = 0;
+
+        var exe = Path.GetFileName(app.Path);
+        if (cfg.Games.TryGetValue(exe, out var listedName))
+        {
+            return new DetectedGame(app.ProcessId, exe, listedName);
+        }
+
+        if (IsIgnored(cfg, exe))
+        {
+            return null;
+        }
+
+        if (KnownGameName(exe, app.Title) is { } knownName)
+        {
+            return new DetectedGame(app.ProcessId, exe, knownName);
+        }
+
+        if (app.Path.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows), StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        if (app.Width >= MinStoreWindowWidth && app.Height >= MinStoreWindowHeight && IsStoreGame(app.Path))
+        {
+            return new DetectedGame(app.ProcessId, exe, ResolveDisplayName(app.Title, app.Path));
+        }
+
+        if (!cfg.DetectFullscreenApps || !app.IsFullscreen)
+        {
+            return null;
+        }
+
+        _fullscreenPid = app.ProcessId;
+        if (fullscreenPid != app.ProcessId)
+        {
+            _fullscreenSince = now;
+        }
+
+        return now - _fullscreenSince >= FullscreenConfirmationMs
+            ? new DetectedGame(app.ProcessId, exe, ResolveDisplayName(app.Title, app.Path))
+            : null;
+    }
+
+    private static string? KnownGameName(string exe, string title)
+    {
+        if (KnownGames.TryGetValue(exe, out var name))
+        {
+            return name;
+        }
+
+        // Minecraft Java runs on the generic Java launcher, so the window title has to confirm it.
+        var isJava = exe.Equals("javaw.exe", StringComparison.OrdinalIgnoreCase) ||
+                     exe.Equals("java.exe", StringComparison.OrdinalIgnoreCase);
+        return isJava && title.StartsWith("Minecraft", StringComparison.OrdinalIgnoreCase) ? "Minecraft" : null;
+    }
+
+    /// <summary>Installed in a Steam library or in the Epic Games folder, leaving out tools and crash reporters.</summary>
+    internal static bool IsStoreGame(string path)
+    {
+        if (Path.GetFileName(path).Contains("crash", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (FolderAfter(path, @"\steamapps\common\") is { } steamFolder)
+        {
+            return !SteamTools.Contains(steamFolder);
+        }
+
+        // The Epic folder also holds the store itself and the Unreal Engine editor.
+        return FolderAfter(path, @"\Epic Games\") is { } epicFolder &&
+               !epicFolder.Equals("Launcher", StringComparison.OrdinalIgnoreCase) &&
+               !epicFolder.Equals("DirectXRedist", StringComparison.OrdinalIgnoreCase) &&
+               !epicFolder.StartsWith("UE_", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string? FolderAfter(string path, string marker)
+    {
+        var start = path.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+        if (start < 0)
+        {
+            return null;
+        }
+
+        start += marker.Length;
+        var end = path.IndexOf('\\', start);
+        return end < 0 ? null : path[start..end];
     }
 
     /// <summary>Never counted as a game by fullscreen detection: the user's ignore list and Windows' own overlays.</summary>
@@ -136,9 +247,9 @@ public sealed class GameDetector(Func<AppConfig> config)
         SystemOverlays.Contains(exe) || cfg.IgnoredProcesses.Contains(exe, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Window title first (usually the game name), then file metadata, then the executable name.</summary>
-    internal static string ResolveDisplayName(IntPtr hwnd, string path)
+    internal static string ResolveDisplayName(string windowTitle, string path)
     {
-        var title = CleanName(Win32.GetWindowTitle(hwnd));
+        var title = CleanName(windowTitle);
         if (title.Length is > 0 and <= 60)
         {
             return title;

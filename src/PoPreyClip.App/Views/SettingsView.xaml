@@ -88,7 +88,7 @@
                         <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding DetectFullscreenApps}" />
                         <StackPanel Style="{StaticResource RowLabel}">
                             <TextBlock Text="Detectar jogos em tela cheia" Style="{StaticResource LabelText}" />
-                            <TextBlock Text="Qualquer programa em tela cheia ou janela sem borda conta como jogo." Style="{StaticResource HintText}" />
+                            <TextBlock Text="Qualquer programa que fique alguns segundos em tela cheia ou janela sem borda conta como jogo." Style="{StaticResource HintText}" />
                         </StackPanel>
                     </DockPanel>
                 </StackPanel>
