@@ -1,19 +1,6 @@
 <UserControl x:Class="PoPreyClip.App.Views.ClipsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <UserControl.Resources>
-        <!-- Share menu: opened by the card's share button and by right-clicking the card. Nothing here makes a new file. -->
-        <ContextMenu x:Key="ClipMenu" x:Shared="False">
-            <MenuItem Header="Copiar" InputGestureText="Ctrl+C" Command="{Binding CopyCommand}" Icon="&#xE8C8;"
-                      ToolTip="Copia o arquivo para colar com Ctrl+V em qualquer programa" />
-            <MenuItem Header="Enviar para o Discord" Command="{Binding SendToDiscordCommand}" Icon="&#xE8BD;" />
-            <MenuItem Header="Enviar para o WhatsApp" Command="{Binding SendToWhatsAppCommand}" Icon="&#xE717;" />
-            <MenuItem Header="Mais opções…" Command="{Binding ShareCommand}" Icon="&#xE72D;"
-                      ToolTip="Janela Compartilhar do Windows: e-mail, Compartilhamento por Proximidade e outros apps" />
-            <Separator />
-            <MenuItem Header="Mostrar na pasta" Command="{Binding RevealCommand}" Icon="&#xE838;" />
-        </ContextMenu>
-    </UserControl.Resources>
     <Grid Margin="36,4,20,0">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />

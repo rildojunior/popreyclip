@@ -30,6 +30,14 @@ public partial class EditorWindow : Window
         DataContext = _viewModel;
         StateChanged += (_, _) => MaximizeButton.Content = WindowState == WindowState.Maximized ? "" : "";
         Timeline.Seek += OnSeek;
+        _viewModel.PropertyChanged += (_, e) =>
+        {
+            // The player must let go of a file that is about to be replaced.
+            if (e.PropertyName == nameof(EditorViewModel.IsSaving) && _viewModel.IsSaving && _viewModel.Overwrite)
+            {
+                PlayerWindow.CloseIfShowing(ClipPath);
+            }
+        };
         Loaded += async (_, _) => await LoadAsync();
     }
 
@@ -58,6 +66,9 @@ public partial class EditorWindow : Window
         _current = window;
         window.Show();
     }
+
+    /// <summary>Stops the editor's preview, so it does not play over the clip player.</summary>
+    public static void PausePlayback() => _current?.Pause();
 
     private async Task LoadAsync()
     {

@@ -25,6 +25,7 @@ public sealed class ClipPlayer : IDisposable
     private readonly Queue<Frame> _frames = new();
     private readonly Stack<byte[]> _freeBuffers = new();
     private readonly float[] _gains;
+    private volatile float _master = 1f;
     private readonly double _frameStep;
     private Session? _session;
     private int _generation;
@@ -70,6 +71,9 @@ public sealed class ClipPlayer : IDisposable
             _gains[track] = Math.Clamp(percent, 0, 200) / 100f;
         }
     }
+
+    /// <summary>Volume of the whole clip, applied after the tracks are mixed (0 to 100).</summary>
+    public void SetMasterVolume(int percent) => _master = Math.Clamp(percent, 0, 100) / 100f;
 
     public void Play(double from)
     {
@@ -571,9 +575,10 @@ public sealed class ClipPlayer : IDisposable
 
             var output = stereo[..(available * 2)];
             _limiter.Process(output);
+            var master = _owner._master;
             for (var i = 0; i < output.Length; i++)
             {
-                output[i] /= 32767f;
+                output[i] *= master / 32767f;
             }
 
             return available;

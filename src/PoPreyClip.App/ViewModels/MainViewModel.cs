@@ -118,7 +118,7 @@ public sealed class MainViewModel : ObservableObject, IIntegrationHost, IDisposa
         {
             if (_toastPath is not null)
             {
-                ClipLibrary.Play(_toastPath);
+                Clips.Watch(_toastPath);
             }
         });
         ToastRevealCommand = new RelayCommand(() =>

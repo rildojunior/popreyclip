@@ -13,6 +13,17 @@
             <local:NotEmptyToVisibilityConverter x:Key="NotEmptyToVisibility" />
             <local:InvertBoolConverter x:Key="InvertBool" />
             <local:ScaleConverter x:Key="Scale" />
+            <!-- Share menu: opened by the share button (cards and player) and by right-clicking a card. Nothing here makes a new file. -->
+            <ContextMenu x:Key="ClipMenu" x:Shared="False">
+                <MenuItem Header="Copiar" InputGestureText="Ctrl+C" Command="{Binding CopyCommand}" Icon="&#xE8C8;"
+                          ToolTip="Copia o arquivo para colar com Ctrl+V em qualquer programa" />
+                <MenuItem Header="Enviar para o Discord" Command="{Binding SendToDiscordCommand}" Icon="&#xE8BD;" />
+                <MenuItem Header="Enviar para o WhatsApp" Command="{Binding SendToWhatsAppCommand}" Icon="&#xE717;" />
+                <MenuItem Header="Mais opções…" Command="{Binding ShareCommand}" Icon="&#xE72D;"
+                          ToolTip="Janela Compartilhar do Windows: e-mail, Compartilhamento por Proximidade e outros apps" />
+                <Separator />
+                <MenuItem Header="Mostrar na pasta" Command="{Binding RevealCommand}" Icon="&#xE838;" />
+            </ContextMenu>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

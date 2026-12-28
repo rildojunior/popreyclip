@@ -129,8 +129,12 @@ internal sealed class AudioRenderer : IDisposable
                 }
 
                 // Frames still waiting in the device buffer have not been heard yet.
-                Interlocked.Exchange(ref _playedFrames, Math.Max(0, realWritten - padding));
-                Interlocked.Exchange(ref _updatedTicks, Stopwatch.GetTimestamp());
+                // Once the audio is over the last reading stays, so the clock runs on by itself to the end of the video.
+                if (!SourceEnded || Interlocked.Read(ref _updatedTicks) == 0)
+                {
+                    Interlocked.Exchange(ref _playedFrames, Math.Max(0, realWritten - padding));
+                    Interlocked.Exchange(ref _updatedTicks, Stopwatch.GetTimestamp());
+                }
             }
         }
         catch (Exception ex) when (ex is COMException or InvalidCastException)

@@ -213,6 +213,7 @@ public sealed class ClipsViewModel : ObservableObject
             return;
         }
 
+        PlayerWindow.CloseIfShowing(clip.Path);
         try
         {
             ClipLibrary.MoveToRecycleBin(clip.Path);
@@ -289,9 +290,37 @@ public sealed class ClipsViewModel : ObservableObject
     /// <summary>Opens the Windows Share window for the file.</summary>
     internal void Share(ClipItemViewModel clip)
     {
-        if (Application.Current?.MainWindow is not { } window || !ClipSharing.ShowShareWindow(window, clip.Info))
+        // Owned by the window the player is using: the main one or the clip player.
+        var window = Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive) ?? Application.Current?.MainWindow;
+        if (window is null || !ClipSharing.ShowShareWindow(window, clip.Info))
         {
             Notice?.Invoke("Não foi possível abrir a janela Compartilhar do Windows.", true);
+        }
+    }
+
+    /// <summary>Opens the clip or screenshot in the app's player.</summary>
+    internal void Watch(ClipItemViewModel clip) =>
+        // Previous and next follow what the list shows; from the home page, a filtered out clip uses the whole library.
+        PlayerWindow.Open(this, clip, (_visible.Contains(clip) ? _visible : _all).ToList());
+
+    /// <summary>Same, for a file that may have just been saved and is not in the list yet.</summary>
+    internal void Watch(string path)
+    {
+        bool Matches(ClipItemViewModel c) => string.Equals(c.Path, path, StringComparison.OrdinalIgnoreCase);
+        var clip = _all.FirstOrDefault(Matches);
+        if (clip is null)
+        {
+            Refresh();
+            clip = _all.FirstOrDefault(Matches);
+        }
+
+        if (clip is null)
+        {
+            ClipLibrary.Play(path);
+        }
+        else
+        {
+            Watch(clip);
         }
     }
 
@@ -392,7 +421,7 @@ public sealed class ClipItemViewModel : ObservableObject
     {
         _owner = owner;
         Info = info;
-        PlayCommand = new RelayCommand(() => ClipLibrary.Play(Path));
+        PlayCommand = new RelayCommand(() => _owner.Watch(this));
         RevealCommand = new RelayCommand(() => ClipLibrary.RevealInExplorer(Path));
         DeleteCommand = new RelayCommand(() => _owner.Remove(this));
         EditCommand = new RelayCommand(() => _owner.Edit(this), () => !IsScreenshot);

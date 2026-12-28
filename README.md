@@ -42,6 +42,7 @@ Uma pasta para cada jogo, áudio separado por aplicativo e capturas de tela com 
 - 📸 **Captura de tela com F12:** imagem PNG salva em `PoPrey Game Capture\<Nome do Jogo>\Screenshots\` e copiada para a área de transferência, pronta para colar no Discord.
 - 🗂️ **Biblioteca de clipes:** miniaturas, duração, filtro por jogo, busca e botões para assistir, editar, compartilhar ou excluir.
 - 📤 **Compartilhar e copiar:** copie um clipe ou captura para colar com **Ctrl+V** em qualquer programa, envie para o Discord ou o WhatsApp, use a janela Compartilhar do Windows ou arraste o cartão para outro programa. Nenhum arquivo novo é criado.
+- ▶️ **Player próprio:** os clipes e as capturas abrem dentro do app, com linha do tempo, volume, tela cheia, anterior/próximo e botões para editar e compartilhar.
 - ✂️ **Editor de clipes:** corte o começo e o fim, recorte a imagem (vertical 9:16 para Shorts, Reels e TikTok, quadrado, livre...), ajuste o volume de cada faixa ouvindo na hora e junte o áudio numa faixa só. Salve como vídeo novo ou substitua o original. O editor só existe enquanto está aberto: fechado, não gasta nada.
 - 🎙️ **Comando de voz:** diga **"Oni, clipa isso"** para salvar um clipe sem tirar a mão do jogo, mesmo com o jogo na frente. Entende qualquer palavra, então o nome do assistente e os comandos podem ser gírias ou nomes inventados. É reconhecido no seu PC, sem internet, e vem desligado.
 - ⌨️ **Atalhos configuráveis:** funcionam dentro do jogo, mesmo com Shift, Ctrl ou Alt segurados, e podem ser trocados nas configurações.
