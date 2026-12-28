@@ -71,11 +71,9 @@ public sealed class VoiceCommandListener : IAsyncDisposable
             plain = CreateProcessor(factory, null);
 
             var fifo = new PcmFifo(AudioFormat.SampleRate * AudioFormat.BytesPerFrame * 2);
-            capture = AudioDevices.CreateMicrophoneCapture(device.Id, fifo, "Comando de voz");
-            capture.Start();
+            capture = OpenCapture(device, fifo);
             started.TrySetResult();
-            Log.Info($"Comando de voz escutando: {device.Name}.");
-            ReadLoop(capture, fifo, processor, plain, config);
+            ReadLoop(ref capture, device.Id, microphone, fifo, processor, plain, config);
         }
         catch (Exception ex) when (ex is COMException or InvalidOperationException or DllNotFoundException or BadImageFormatException or EntryPointNotFoundException or IOException or UnauthorizedAccessException)
         {
@@ -96,6 +94,14 @@ public sealed class VoiceCommandListener : IAsyncDisposable
         }
     }
 
+    private static WasapiCapture OpenCapture(AudioDeviceInfo device, PcmFifo fifo)
+    {
+        var capture = AudioDevices.CreateMicrophoneCapture(device.Id, fifo, "Comando de voz");
+        capture.Start();
+        Log.Info($"Comando de voz escutando: {device.Name}.");
+        return capture;
+    }
+
     private static WhisperProcessor CreateProcessor(WhisperFactory factory, string? prompt)
     {
         var builder = factory.CreateBuilder()
@@ -111,13 +117,28 @@ public sealed class VoiceCommandListener : IAsyncDisposable
         return (prompt is null ? builder : builder.WithPrompt(prompt)).Build();
     }
 
-    private void ReadLoop(WasapiCapture capture, PcmFifo fifo, WhisperProcessor processor, WhisperProcessor plain, VoiceConfig config)
+    private void ReadLoop(ref WasapiCapture capture, string deviceId, string? microphone, PcmFifo fifo,
+        WhisperProcessor processor, WhisperProcessor plain, VoiceConfig config)
     {
         var chunk = new byte[FrameSamples * Decimation * AudioFormat.BytesPerFrame];
         var frame = new float[FrameSamples];
         var detector = new SpeechDetector(SampleRate, FrameSamples, MinUtterance, MaxUtterance);
+        var nextDeviceCheck = Environment.TickCount64 + 1000;
         while (_running)
         {
+            // "Auto" follows the Windows default microphone while listening, like the recording does.
+            if (Environment.TickCount64 >= nextDeviceCheck)
+            {
+                nextDeviceCheck = Environment.TickCount64 + 1000;
+                if (AudioDevices.ResolveMicrophone(microphone) is { } device && device.Id != deviceId)
+                {
+                    capture.Dispose();
+                    fifo.Clear();
+                    capture = OpenCapture(device, fifo);
+                    deviceId = device.Id;
+                }
+            }
+
             if (capture.Faulted)
             {
                 StoppedUnexpectedly?.Invoke("o microfone parou de responder");
