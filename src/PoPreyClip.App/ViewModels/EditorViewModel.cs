@@ -221,6 +221,10 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
         set => SetProperty(ref _mergeAudio, value);
     }
 
+    /// <summary>True when saving would give something other than the clip as it is: cut, crop, volume or merged audio.</summary>
+    public bool HasChanges => _media is not null &&
+        (Start > 0.001 || End < Duration - 0.001 || ToSourceCrop() is not null || Tracks.Any(t => t.Volume != 100) || (MergeAudio && CanMergeAudio));
+
     public bool Overwrite
     {
         get => _overwrite;
@@ -404,7 +408,7 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
                 warning += "\n\nAs faixas de áudio separadas também serão juntadas, e não será mais possível ajustar o volume de cada uma.";
             }
 
-            if (MessageBox.Show(warning + "\n\nContinuar?", "Substituir o clipe original", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            if (!AppDialog.Confirm("Substituir o clipe original", warning, "Substituir"))
             {
                 return;
             }

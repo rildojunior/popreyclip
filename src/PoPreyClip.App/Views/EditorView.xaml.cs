@@ -1,74 +1,89 @@
 using System.Runtime;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using PoPreyClip.App.ViewModels;
 using PoPreyClip.Config;
 
-namespace PoPreyClip.App;
+namespace PoPreyClip.App.Views;
 
 /// <summary>
-/// Clip editor. Created only when the user opens it and destroyed (not hidden) when closed, so it costs nothing the
+/// Clip editor, in a panel of the main window. Created only when the user opens it and destroyed (not hidden) when closed, so it costs nothing the
 /// rest of the time. Video frames come from <see cref="Playback.ClipPlayer"/> and are drawn into one bitmap; the render
 /// loop only runs while playing or while waiting for a frame.
 /// </summary>
-public partial class EditorWindow : Window
+public partial class EditorView : UserControl
 {
-    private static EditorWindow? _current;
-
     private readonly EditorViewModel _viewModel;
     private WriteableBitmap? _bitmap;
     private bool _ticking;
     private bool _resumeAfterSeek;
     private DateTime _awaitFrameUntil;
+    private bool _started;
 
-    private EditorWindow(AppConfig config, string path)
+    private EditorView(AppConfig config, string path)
     {
         InitializeComponent();
         _viewModel = new EditorViewModel(config, path);
         DataContext = _viewModel;
-        StateChanged += (_, _) => MaximizeButton.Content = WindowState == WindowState.Maximized ? "" : "";
         Timeline.Seek += OnSeek;
         _viewModel.PropertyChanged += (_, e) =>
         {
             // The player must let go of a file that is about to be replaced.
             if (e.PropertyName == nameof(EditorViewModel.IsSaving) && _viewModel.IsSaving && _viewModel.Overwrite)
             {
-                PlayerWindow.CloseIfShowing(ClipPath);
+                PlayerView.CloseIfShowing(ClipPath);
             }
         };
-        Loaded += async (_, _) => await LoadAsync();
+        Loaded += async (_, _) =>
+        {
+            if (!_started)
+            {
+                _started = true;
+                await LoadAsync();
+            }
+        };
     }
 
     public string ClipPath => _viewModel.Path;
 
-    /// <summary>Opens the editor for a clip, or brings it forward if it is already open.</summary>
+    /// <summary>Opens the editor for a clip, or goes back to it if it is already open.</summary>
     public static void Open(AppConfig config, string path, Action<string, bool> saved)
     {
-        if (_current is { } open)
+        if (SheetLayer.Current is not { } layer)
         {
-            if (open._viewModel.IsSaving || string.Equals(open.ClipPath, path, StringComparison.OrdinalIgnoreCase))
-            {
-                open.Activate();
-                return;
-            }
-
-            open.Close();
+            return;
         }
 
-        var window = new EditorWindow(config, path);
-        window._viewModel.Saved += (savedPath, overwrote) =>
+        if (layer.Editor is { } open && (open._viewModel.IsSaving || string.Equals(open.ClipPath, path, StringComparison.OrdinalIgnoreCase)))
+        {
+            layer.ClosePlayer();
+            return;
+        }
+
+        if (layer.Editor is { _viewModel.HasChanges: true } edited)
+        {
+            // The edit being left is brought to the front before asking about it.
+            layer.ClosePlayer();
+            if (!edited.ConfirmLeave())
+            {
+                return;
+            }
+        }
+
+        var view = new EditorView(config, path);
+        view._viewModel.Saved += (savedPath, overwrote) =>
         {
             saved(savedPath, overwrote);
-            window.Close();
+            layer.Close(view);
         };
-        _current = window;
-        window.Show();
+        layer.ShowEditor(view);
     }
 
     /// <summary>Stops the editor's preview, so it does not play over the clip player.</summary>
-    public static void PausePlayback() => _current?.Pause();
+    public static void PausePlayback() => SheetLayer.Current?.Editor?.Pause();
 
     private async Task LoadAsync()
     {
@@ -85,9 +100,20 @@ public partial class EditorWindow : Window
         ShowFrame(0);
     }
 
-    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    public void HandleKey(KeyEventArgs e)
     {
-        base.OnPreviewKeyDown(e);
+        if (e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            e.Handled = true;
+            // While saving, Esc does nothing: a stray key must not cancel it.
+            if (!e.IsRepeat && !_viewModel.IsSaving)
+            {
+                RequestClose();
+            }
+
+            return;
+        }
+
         if (e.Key == Key.Space && !_viewModel.IsSaving && _viewModel.Player is not null)
         {
             TogglePlayback();
@@ -95,19 +121,15 @@ public partial class EditorWindow : Window
         }
     }
 
-    protected override void OnClosed(EventArgs e)
+    /// <summary>Releases everything; called by the panel when the editor leaves it.</summary>
+    public void Shut()
     {
-        base.OnClosed(e);
         StopTicking();
         _viewModel.Dispose();
         VideoImage.Source = null;
         _bitmap = null;
-        if (_current == this)
-        {
-            _current = null;
-        }
 
-        // The frame bitmap and the window's graphics resources are native memory freed by finalizers, which could take
+        // The frame bitmap and the panel's graphics resources are native memory freed by finalizers, which could take
         // minutes to run on their own. A full collection right after closing gives everything back at once (a few ms).
         Dispatcher.InvokeAsync(() =>
         {
@@ -144,7 +166,7 @@ public partial class EditorWindow : Window
         StartTicking();
     }
 
-    private void Pause()
+    public void Pause()
     {
         if (_viewModel.Player is not { } player)
         {
@@ -240,10 +262,38 @@ public partial class EditorWindow : Window
         }
     }
 
-    private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    private void Close_Click(object sender, RoutedEventArgs e) => RequestClose();
 
-    private void Maximize_Click(object sender, RoutedEventArgs e) =>
-        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    private void RequestClose()
+    {
+        if (ConfirmLeave())
+        {
+            SheetLayer.Current?.Close(this);
+        }
+    }
 
-    private void Close_Click(object sender, RoutedEventArgs e) => Close();
+    /// <summary>
+    /// True when the editor can be closed now. With changes not saved it asks first; choosing to save keeps the editor
+    /// open until the save ends, which closes it.
+    /// </summary>
+    private bool ConfirmLeave()
+    {
+        if (_viewModel.IsSaving || !_viewModel.HasChanges)
+        {
+            return true;
+        }
+
+        Pause();
+        var how = _viewModel.Overwrite ? "o original será substituído" : "vai ser salvo como um novo vídeo";
+        switch (AppDialog.AskToSave("Salvar a edição?", $"Este clipe tem mudanças que ainda não foram salvas.\n\nSe salvar, {how}."))
+        {
+            case SaveAnswer.Discard:
+                return true;
+            case SaveAnswer.Save:
+                _viewModel.SaveCommand.Execute(null);
+                return false;
+            default:
+                return false;
+        }
+    }
 }

@@ -5,26 +5,23 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Windows.Shell;
 using System.Windows.Threading;
 using PoPreyClip.App.ViewModels;
 using PoPreyClip.Editing;
 using PoPreyClip.Playback;
 
-namespace PoPreyClip.App;
+namespace PoPreyClip.App.Views;
 
 /// <summary>
-/// Watches clips (and looks at screenshots) inside the app. Like the editor, it exists only while open: closing it
-/// stops the decoders and gives the memory back. Video comes from <see cref="ClipPlayer"/>.
+/// Watches clips (and looks at screenshots) in a panel of the main window. Like the editor, it exists only while
+/// open: closing it stops the decoders and gives the memory back. Video comes from <see cref="ClipPlayer"/>.
 /// </summary>
-public partial class PlayerWindow : Window
+public partial class PlayerView : UserControl
 {
     /// <summary>Largest decoded frame: full screen stays sharp without moving more pixels than a 1080p video.</summary>
     private const int MaxFrameWidth = 1920;
     private const int MaxFrameHeight = 1080;
     private const double SeekStepSeconds = 5;
-
-    private static PlayerWindow? _current;
 
     // Remembered while the app runs.
     private static double _volume = 100;
@@ -45,11 +42,10 @@ public partial class PlayerWindow : Window
     private bool _resumeAfterSeek;
     private DateTime _awaitFrameUntil;
     private bool _fullscreen;
-    private WindowState _stateBeforeFullscreen;
-    private WindowChrome? _chrome;
     private Point _lastMouse;
+    private bool _started;
 
-    private PlayerWindow(ClipsViewModel clips, ClipItemViewModel item, IReadOnlyList<ClipItemViewModel> playlist)
+    private PlayerView(ClipsViewModel clips, ClipItemViewModel item, IReadOnlyList<ClipItemViewModel> playlist)
     {
         InitializeComponent();
         _clips = clips;
@@ -68,23 +64,28 @@ public partial class PlayerWindow : Window
         Timeline.Seek += OnSeek;
         VideoHost.SizeChanged += (_, _) => Restart(_resizeTimer);
         PreviewMouseMove += OnAnyMouseMove;
-        StateChanged += (_, _) => OnStateChanged();
-        Loaded += async (_, _) => await ShowAsync(_item);
+        Loaded += async (_, _) =>
+        {
+            if (!_started)
+            {
+                _started = true;
+                await ShowAsync(_item);
+            }
+        };
     }
 
     /// <summary>Opens the player on a clip or screenshot; an open player switches to it.</summary>
     public static void Open(ClipsViewModel clips, ClipItemViewModel item, IReadOnlyList<ClipItemViewModel> playlist)
     {
-        EditorWindow.PausePlayback();
-        if (_current is { } open)
+        if (SheetLayer.Current is not { } layer)
+        {
+            return;
+        }
+
+        EditorView.PausePlayback();
+        if (layer.Player is { } open)
         {
             open._playlist = playlist;
-            if (open.WindowState == WindowState.Minimized)
-            {
-                open.WindowState = WindowState.Normal;
-            }
-
-            open.Activate();
             if (!SamePath(open._item.Path, item.Path))
             {
                 _ = open.ShowAsync(item);
@@ -93,17 +94,15 @@ public partial class PlayerWindow : Window
             return;
         }
 
-        _current = new PlayerWindow(clips, item, playlist);
-        _current.Show();
-        _current.Activate();
+        layer.ShowPlayer(new PlayerView(clips, item, playlist));
     }
 
     /// <summary>Closes the player if it has this file open, before the file is deleted or replaced.</summary>
     public static void CloseIfShowing(string path)
     {
-        if (_current is { } open && SamePath(open._item.Path, path))
+        if (SheetLayer.Current is { Player: { } open } layer && SamePath(open._item.Path, path))
         {
-            open.Close();
+            layer.ClosePlayer();
         }
     }
 
@@ -116,7 +115,6 @@ public partial class PlayerWindow : Window
         ReleaseVideo();
 
         var screenshot = item.IsScreenshot;
-        Title = screenshot ? "Ver captura - PoPreyClip" : "Assistir clipe - PoPreyClip";
         TitleLabel.Text = screenshot ? "Ver captura" : "Assistir clipe";
         TitleIcon.Text = screenshot ? "\uE722" : "\uE768";
         FileLabel.Text = $"{item.Game} · {item.FileName} · {item.DateText}";
@@ -218,7 +216,7 @@ public partial class PlayerWindow : Window
     private void MatchFrameSize()
     {
         _resizeTimer.Stop();
-        if (WindowState == WindowState.Minimized || _player is not { } player || _media is not { } media)
+        if (Window.GetWindow(this)?.WindowState == WindowState.Minimized || _player is not { } player || _media is not { } media)
         {
             return;
         }
@@ -273,7 +271,7 @@ public partial class PlayerWindow : Window
         StartTicking();
     }
 
-    private void Pause()
+    public void Pause()
     {
         if (_player is not { IsPlaying: true } player)
         {
@@ -515,30 +513,16 @@ public partial class PlayerWindow : Window
 
     private void ToggleFullscreen()
     {
-        _fullscreen = !_fullscreen;
-        if (_fullscreen)
+        if (Window.GetWindow(this) is not MainWindow window)
         {
-            _stateBeforeFullscreen = WindowState;
-            _chrome = WindowChrome.GetWindowChrome(this);
-            WindowChrome.SetWindowChrome(this, null);
-            WindowStyle = WindowStyle.None;
-            ResizeMode = ResizeMode.NoResize;
-            // Already maximized, the window would keep leaving room for the taskbar.
-            WindowState = WindowState.Normal;
-            WindowState = WindowState.Maximized;
-        }
-        else
-        {
-            WindowState = WindowState.Normal;
-            ResizeMode = ResizeMode.CanResize;
-            WindowStyle = WindowStyle.SingleBorderWindow;
-            WindowChrome.SetWindowChrome(this, _chrome);
-            WindowState = _stateBeforeFullscreen;
+            return;
         }
 
-        TitleRow.Height = new GridLength(_fullscreen ? 0 : 44);
+        _fullscreen = !_fullscreen;
+        window.SetFullscreen(_fullscreen);
+        TitleRow.Height = new GridLength(_fullscreen ? 0 : 56);
         TitleBar.Visibility = _fullscreen ? Visibility.Collapsed : Visibility.Visible;
-        Body.Margin = _fullscreen ? new Thickness(0) : new Thickness(20, 4, 20, 16);
+        Body.Margin = _fullscreen ? new Thickness(0) : new Thickness(20, 0, 20, 16);
         Stage.CornerRadius = new CornerRadius(_fullscreen ? 0 : 12);
         Grid.SetRow(Controls, _fullscreen ? 0 : 1);
         Controls.VerticalAlignment = _fullscreen ? VerticalAlignment.Bottom : VerticalAlignment.Stretch;
@@ -546,19 +530,7 @@ public partial class PlayerWindow : Window
         Controls.Background = _fullscreen ? new SolidColorBrush(Color.FromArgb(0xD9, 0x0E, 0x10, 0x16)) : null;
         FullscreenButton.Content = _fullscreen ? "\uE73F" : "\uE740";
         FullscreenButton.ToolTip = _fullscreen ? "Sair da tela cheia (Esc)" : "Tela cheia (F)";
-        OnStateChanged();
         ShowControls();
-    }
-
-    private void OnStateChanged()
-    {
-        // A maximized window without the system frame hangs a few pixels off the screen.
-        Root.Margin = new Thickness(WindowState == WindowState.Maximized && !_fullscreen ? 7 : 0);
-        MaximizeButton.Content = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
-        if (WindowState == WindowState.Minimized)
-        {
-            Pause();
-        }
     }
 
     private void OnAnyMouseMove(object sender, MouseEventArgs e)
@@ -597,9 +569,8 @@ public partial class PlayerWindow : Window
 
     // ---- Input ----
 
-    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    public void HandleKey(KeyEventArgs e)
     {
-        base.OnPreviewKeyDown(e);
         var video = !_item.IsScreenshot;
         if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.C)
         {
@@ -689,32 +660,26 @@ public partial class PlayerWindow : Window
         }
     }
 
-    private void Edit_Click(object sender, RoutedEventArgs e)
-    {
-        var item = _item;
-        Close();
-        item.EditCommand.Execute(null);
-    }
-
-    private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
-
-    private void Maximize_Click(object sender, RoutedEventArgs e) =>
-        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    // The editor takes the panel over and closes the player.
+    private void Edit_Click(object sender, RoutedEventArgs e) => _item.EditCommand.Execute(null);
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
 
-    protected override void OnClosed(EventArgs e)
+    private void Close() => SheetLayer.Current?.ClosePlayer();
+
+    /// <summary>Releases everything; called by the panel when the player leaves it.</summary>
+    public void Shut()
     {
-        base.OnClosed(e);
+        if (_fullscreen)
+        {
+            ToggleFullscreen();
+        }
+
         _loadId++;
         _clips.Notice -= ShowNotice;
         _noticeTimer.Stop();
         _idleTimer.Stop();
         ReleaseVideo();
-        if (_current == this)
-        {
-            _current = null;
-        }
 
         // Same as the editor: frames and bitmaps are native memory that finalizers could take minutes to free.
         Dispatcher.InvokeAsync(() =>

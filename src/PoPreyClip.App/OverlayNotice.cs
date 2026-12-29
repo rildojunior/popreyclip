@@ -32,13 +32,14 @@ internal sealed class OverlayNotice : Window
     public const string GameGlyph = "";
     public const string ErrorGlyph = "";
     private const int BarFramesPerSecond = 20;
-    private const double CardRadius = 12;
-    private const double CardBorder = 2;
+    private const double CardRadius = 16;
+    private const double CardBorder = 1;
     private const double InnerRadius = CardRadius - CardBorder;
     private static readonly TimeSpan DefaultVisibleTime = TimeSpan.FromSeconds(3);
     private static readonly Duration FadeTime = TimeSpan.FromMilliseconds(150);
-    private static readonly Brush CardBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x14, 0x18, 0x21)));
-    private static readonly Brush DetailBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xC9, 0xCD, 0xE0)));
+    // The look of the app's panels, always solid: over a game there is nothing to blur behind the text.
+    private static readonly Brush CardBrush = Frozen(new LinearGradientBrush(Color.FromRgb(0x23, 0x28, 0x3A), Color.FromRgb(0x1A, 0x1D, 0x29), 90));
+    private static readonly Brush DetailBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xC3, 0xC7, 0xD6)));
 
     private static OverlayNotice? _current;
 
@@ -106,21 +107,20 @@ internal sealed class OverlayNotice : Window
     private static UIElement BuildContent(string title, string detail, string glyph, bool error, ScaleTransform timeLeft)
     {
         var app = Application.Current;
-        var accent = (Brush)app.FindResource(error ? "DangerBrush" : "SuccessBrush");
+        var accent = (SolidColorBrush)app.FindResource(error ? "DangerBrush" : "SuccessBrush");
         var icon = new Border
         {
-            Width = 42,
-            Height = 42,
-            CornerRadius = new CornerRadius(21),
-            Background = accent,
+            Width = 40,
+            Height = 40,
+            CornerRadius = new CornerRadius(20),
+            Background = Tint(accent.Color, 0x33),
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock
             {
                 Text = glyph,
                 FontFamily = (FontFamily)app.FindResource("IconFont"),
                 FontSize = 18,
-                FontWeight = FontWeights.Bold,
-                Foreground = Brushes.White,
+                Foreground = accent,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
             },
@@ -130,9 +130,11 @@ internal sealed class OverlayNotice : Window
         text.Children.Add(new TextBlock
         {
             Text = title,
-            FontSize = 16,
+            FontFamily = (FontFamily)app.FindResource("DisplayFont"),
+            FontSize = 15,
             FontWeight = FontWeights.SemiBold,
             Foreground = Brushes.White,
+            TextTrimming = TextTrimming.CharacterEllipsis,
         });
         text.Children.Add(new TextBlock
         {
@@ -150,7 +152,7 @@ internal sealed class OverlayNotice : Window
 
         var bar = new Border
         {
-            Height = 4,
+            Height = 3,
             Background = accent,
             RenderTransform = timeLeft,
             RenderTransformOrigin = new Point(0, 0.5),
@@ -159,8 +161,8 @@ internal sealed class OverlayNotice : Window
         var layout = new StackPanel();
         layout.Children.Add(row);
         layout.Children.Add(bar);
-        // A 4 px bar cannot have a 10 px rounded corner, so the content is clipped to the inside of the card's
-        // rounded border instead (12 px outer radius minus the 2 px border).
+        // A 3 px bar cannot have a 15 px rounded corner, so the content is clipped to the inside of the card's
+        // rounded border instead (the outer radius minus the border).
         layout.SizeChanged += (_, e) => layout.Clip = new RectangleGeometry(new Rect(e.NewSize), InnerRadius, InnerRadius);
 
         return new Border
@@ -170,12 +172,15 @@ internal sealed class OverlayNotice : Window
             MaxWidth = 380,
             CornerRadius = new CornerRadius(CardRadius),
             Background = CardBrush,
-            BorderBrush = accent,
+            // A rim in the colour of the news, brighter on top like the panels' rim.
+            BorderBrush = Frozen(new LinearGradientBrush(Tint(accent.Color, 0xB0).Color, Tint(accent.Color, 0x45).Color, 90)),
             BorderThickness = new Thickness(CardBorder),
             Effect = new DropShadowEffect { BlurRadius = 18, ShadowDepth = 6, Direction = 270, Opacity = 0.55, Color = Colors.Black },
             Child = layout,
         };
     }
+
+    private static SolidColorBrush Tint(Color color, byte alpha) => new(Color.FromArgb(alpha, color.R, color.G, color.B));
 
     private static Brush Frozen(Brush brush)
     {

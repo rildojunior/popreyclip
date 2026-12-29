@@ -17,23 +17,16 @@
     </WindowChrome.WindowChrome>
 
     <Grid x:Name="Root" Background="{StaticResource BackgroundBrush}">
-        <Grid.Style>
-            <Style TargetType="Grid">
-                <Style.Triggers>
-                    <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
-                        <Setter Property="Margin" Value="7" />
-                    </DataTrigger>
-                </Style.Triggers>
-            </Style>
-        </Grid.Style>
+      <!-- The pages. The player and the editor open over this, in the layer below. -->
+      <Grid x:Name="Page">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="240" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
         <!-- Sidebar -->
-        <Border Background="{StaticResource SidebarBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
-            <DockPanel Margin="16,14,16,18">
+        <Border Margin="10" CornerRadius="14" Background="{StaticResource SidebarBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+            <DockPanel Margin="11,13,11,11">
                 <!-- Brand lockup from the identity kit: the hunter's eye (white ring, lavender iris like "Clip") and the wordmark -->
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,2,0,28">
                     <Viewbox Width="30" Height="30" VerticalAlignment="Center">
@@ -153,12 +146,6 @@
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
-                <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" Click="Minimize_Click" ToolTip="Minimizar" />
-                <Button x:Name="MaximizeButton" Style="{StaticResource CaptionButton}" Content="&#xE922;" Click="Maximize_Click" ToolTip="Maximizar" />
-                <Button Style="{StaticResource CloseCaptionButton}" Content="&#xE8BB;" Click="Close_Click" ToolTip="Fechar" />
-            </StackPanel>
-
             <StackPanel Grid.Row="1">
             <!-- Update banner -->
             <Border Margin="36,0,36,12" Padding="14,10" CornerRadius="10" app:Motion.EnterOffset="-6"
@@ -209,21 +196,27 @@
                                     Visibility="{Binding DataContext.IsSettingsPage, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}" />
             </Grid>
 
+        </Grid>
+      </Grid>
+
+      <app:SheetLayer x:Name="Sheets" />
+
+      <Grid x:Name="Notices">
             <!-- Clip saved toast -->
-            <Border Grid.Row="2" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,28,28" Padding="16,12" app:Motion.EnterOffset="12"
-                    CornerRadius="12" Background="{StaticResource Surface3Brush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+            <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,28,28" Padding="16,12" app:Motion.EnterOffset="12"
+                    CornerRadius="16" Background="{StaticResource NoticeBrush}" BorderBrush="{StaticResource NoticeBorderBrush}" BorderThickness="1"
                     Visibility="{Binding IsToastVisible, Converter={StaticResource BoolToVisibility}}">
                 <Border.Effect>
-                    <DropShadowEffect BlurRadius="24" ShadowDepth="4" Opacity="0.45" Color="Black" />
+                    <DropShadowEffect BlurRadius="32" ShadowDepth="10" Direction="270" Opacity="0.55" Color="Black" />
                 </Border.Effect>
                 <StackPanel Orientation="Horizontal">
-                    <Border Width="32" Height="32" CornerRadius="16" VerticalAlignment="Center">
+                    <Border Width="36" Height="36" CornerRadius="18" VerticalAlignment="Center">
                         <Border.Style>
                             <Style TargetType="Border">
                                 <Setter Property="Background" Value="{StaticResource SuccessSoftBrush}" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsToastWarning}" Value="True">
-                                        <Setter Property="Background" Value="#24F59E0B" />
+                                        <Setter Property="Background" Value="{StaticResource WarningSoftBrush}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -243,7 +236,7 @@
                             </TextBlock.Style>
                         </TextBlock>
                     </Border>
-                    <TextBlock Text="{Binding ToastMessage}" Margin="12,0,18,0" VerticalAlignment="Center" FontWeight="SemiBold"
+                    <TextBlock Text="{Binding ToastMessage}" Margin="14,0,18,0" VerticalAlignment="Center" FontWeight="SemiBold" FontFamily="{StaticResource DisplayFont}" FontSize="13.5"
                                TextWrapping="Wrap" MaxWidth="420" />
                     <Button Content="Assistir" Command="{Binding ToastOpenCommand}" Style="{StaticResource PrimaryButton}" Padding="12,6"
                             Visibility="{Binding HasToastActions, Converter={StaticResource BoolToVisibility}}" />
@@ -252,6 +245,16 @@
                     <Button Style="{StaticResource IconButton}" Content="&#xE711;" Command="{Binding CloseToastCommand}" Margin="6,0,0,0" Width="28" Height="28" />
                 </StackPanel>
             </Border>
-        </Grid>
+      </Grid>
+
+      <!-- Window buttons, above everything so they stay at hand while a panel is open -->
+      <StackPanel x:Name="CaptionButtons" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+            <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" Click="Minimize_Click" ToolTip="Minimizar" />
+            <Button x:Name="MaximizeButton" Style="{StaticResource CaptionButton}" Content="&#xE922;" Click="Maximize_Click" ToolTip="Maximizar" />
+            <Button Style="{StaticResource CloseCaptionButton}" Content="&#xE8BB;" Click="Close_Click" ToolTip="Fechar" />
+      </StackPanel>
+
+      <!-- Darkens everything while a question or error message of the app is open -->
+      <Border x:Name="DialogScrim" Background="#99030408" Visibility="Collapsed" />
     </Grid>
 </Window>

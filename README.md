@@ -48,6 +48,7 @@ Uma pasta para cada jogo, áudio separado por aplicativo e capturas de tela com 
 - ⌨️ **Atalhos configuráveis:** funcionam dentro do jogo, mesmo com Shift, Ctrl ou Alt segurados, e podem ser trocados nas configurações.
 - 🔔 **Aviso na tela e som:** ao salvar um clipe ou uma captura, um aviso verde aparece no canto superior direito por cima do jogo, sem tirar o foco, junto com um som curto. No clipe, os dois vêm no instante em que você aperta a tecla, enquanto o arquivo termina de ser salvo em segundo plano. Se algo der errado ao salvar, um aviso vermelho **Clipe não salvo** explica o motivo. Aviso e som podem ser trocados ou desligados.
 - 🔌 **Conexão com outros aplicativos (opcional):** um plugin do Stream Deck, o OBS ou um programa seu pode ver se a captura está ativa, qual jogo está aberto e quando um clipe é salvo, e também pedir clipes e capturas de tela. Vem desligada. Veja [como conectar](docs/INTEGRACAO.md).
+- 🪟 **Visual:** player e editor abrem em painéis dentro da janela. No Windows 11 com os efeitos de transparência ligados, o app fica translúcido; desligados, fica sólido.
 - 🖥️ **Fica na bandeja:** ao fechar a janela, ele continua gravando ao lado do relógio.
 - 🚀 **Inicia com o Windows (opcional):** abre sozinho ao ligar o PC, já escondido na bandeja.
 - 🔄 **Atualização automática:** avisa quando sai uma versão nova e se atualiza com um clique.
@@ -355,7 +356,7 @@ O fluxo está em [`.github/workflows/release.yml`](.github/workflows/release.yml
 2. Cada fonte de áudio é capturada separada pelo Windows (WASAPI com captura por processo).
 3. Um mixer alinha as fontes, aplica volume, reforço e limitador e manda cada faixa a um segundo processo do FFmpeg, só de áudio. Assim, se a imagem travar, o som não trava junto.
 4. Vídeo e áudio usam o relógio do Windows como base comum. Ao salvar, os trechos recentes são juntados sem recodificar e viram um MP4 sincronizado.
-5. O editor de clipes é uma janela criada só quando é aberta. A prévia usa o mesmo FFmpeg: um processo decodifica o vídeo pela placa de vídeo, no tamanho da tela; outro decodifica todas as faixas de áudio lado a lado, e o app as mistura com o volume de cada uma e toca pelo WASAPI. Ao fechar, os processos param e a memória é devolvida.
+5. O editor de clipes é um painel dentro do app, criado só quando é aberto. A prévia usa o mesmo FFmpeg: um processo decodifica o vídeo pela placa de vídeo, no tamanho da tela; outro decodifica todas as faixas de áudio lado a lado, e o app as mistura com o volume de cada uma e toca pelo WASAPI. Ao fechar, os processos param e a memória é devolvida.
 6. O comando de voz lê o microfone por conta própria e só existe com a opção ligada e a captura de clipes ativa. Um detector de fala separa falas curtas pelo volume, e só elas passam pelo [Whisper](https://github.com/ggml-org/whisper.cpp) (modelo tiny, via [Whisper.net](https://github.com/sandrohanea/whisper.net)), primeiro com as frases como dica e, se parecer um comando, de novo sem a dica para confirmar.
 
 ## 🔒 Privacidade

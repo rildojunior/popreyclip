@@ -1,33 +1,21 @@
-<Window x:Class="PoPreyClip.App.PlayerWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:controls="clr-namespace:PoPreyClip.App.Controls"
-        Title="Assistir clipe - PoPreyClip" Width="1120" Height="760" MinWidth="780" MinHeight="520"
-        WindowStartupLocation="CenterScreen"
-        Icon="pack://application:,,,/Assets/app.ico"
-        Background="{StaticResource BackgroundBrush}"
-        Foreground="{StaticResource TextBrush}"
-        FontFamily="{StaticResource UiFont}"
-        TextOptions.TextFormattingMode="Display"
-        UseLayoutRounding="True">
-
-    <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="44" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False" />
-    </WindowChrome.WindowChrome>
+<UserControl x:Class="PoPreyClip.App.Views.PlayerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:PoPreyClip.App.Controls"
+             Foreground="{StaticResource TextBrush}"
+             FontFamily="{StaticResource UiFont}"
+             Focusable="True" FocusVisualStyle="{x:Null}"
+             UseLayoutRounding="True">
 
     <Grid x:Name="Root">
         <Grid.RowDefinitions>
-            <RowDefinition x:Name="TitleRow" Height="44" />
+            <RowDefinition x:Name="TitleRow" Height="56" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
         <!-- Title bar -->
         <DockPanel x:Name="TitleBar">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
-                <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" Click="Minimize_Click" ToolTip="Minimizar" />
-                <Button x:Name="MaximizeButton" Style="{StaticResource CaptionButton}" Content="&#xE922;" Click="Maximize_Click" ToolTip="Maximizar" />
-                <Button Style="{StaticResource CloseCaptionButton}" Content="&#xE8BB;" Click="Close_Click" ToolTip="Fechar" />
-            </StackPanel>
+            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE8BB;" FontSize="12" Margin="0,0,12,0" Click="Close_Click" ToolTip="Fechar (Esc)" Focusable="False" />
             <DockPanel Margin="20,0,12,0" VerticalAlignment="Center">
                 <TextBlock x:Name="TitleIcon" DockPanel.Dock="Left" Text="&#xE768;" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="{StaticResource AccentTextBrush}" VerticalAlignment="Center" />
                 <TextBlock x:Name="TitleLabel" DockPanel.Dock="Left" Text="Assistir clipe" FontFamily="{StaticResource DisplayFont}" FontSize="15" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
@@ -35,7 +23,7 @@
             </DockPanel>
         </DockPanel>
 
-        <Grid x:Name="Body" Grid.Row="1" Margin="20,4,20,16">
+        <Grid x:Name="Body" Grid.Row="1" Margin="20,0,20,16">
             <Grid.RowDefinitions>
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
@@ -50,7 +38,7 @@
                         <TextBlock x:Name="MessageText" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" Margin="0,10,0,0" />
                     </StackPanel>
                     <Border x:Name="NoticeBox" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="16" Padding="14,10" MaxWidth="520"
-                            CornerRadius="10" Background="{StaticResource Surface3Brush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" IsHitTestVisible="False">
+                            CornerRadius="16" Background="{StaticResource NoticeBrush}" BorderBrush="{StaticResource NoticeBorderBrush}" BorderThickness="1" IsHitTestVisible="False">
                         <DockPanel>
                             <TextBlock x:Name="NoticeIcon" DockPanel.Dock="Left" FontFamily="{StaticResource IconFont}" FontSize="15" Margin="0,1,10,0" />
                             <TextBlock x:Name="NoticeText" FontSize="13" TextWrapping="Wrap" />
@@ -99,4 +87,4 @@
             </Border>
         </Grid>
     </Grid>
-</Window>
+</UserControl>

@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using PoPreyClip.App.Views;
 using PoPreyClip.Clips;
 using PoPreyClip.Config;
 using PoPreyClip.Library;
@@ -203,17 +204,17 @@ public sealed class ClipsViewModel : ObservableObject
 
     internal void Remove(ClipItemViewModel clip)
     {
-        var answer = MessageBox.Show(
-            $"Mover {(clip.IsScreenshot ? "esta captura" : "este clipe")} para a Lixeira?\n\n{clip.FileName}",
+        var confirmed = AppDialog.Confirm(
             clip.IsScreenshot ? "Excluir captura" : "Excluir clipe",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
-        if (answer != MessageBoxResult.Yes)
+            $"Mover {(clip.IsScreenshot ? "esta captura" : "este clipe")} para a Lixeira?\n\n{clip.FileName}",
+            "Mover para a Lixeira",
+            delete: true);
+        if (!confirmed)
         {
             return;
         }
 
-        PlayerWindow.CloseIfShowing(clip.Path);
+        PlayerView.CloseIfShowing(clip.Path);
         try
         {
             ClipLibrary.MoveToRecycleBin(clip.Path);
@@ -290,7 +291,7 @@ public sealed class ClipsViewModel : ObservableObject
     /// <summary>Opens the Windows Share window for the file.</summary>
     internal void Share(ClipItemViewModel clip)
     {
-        // Owned by the window the player is using: the main one or the clip player.
+        // Owned by the window the player is using.
         var window = Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive) ?? Application.Current?.MainWindow;
         if (window is null || !ClipSharing.ShowShareWindow(window, clip.Info))
         {
@@ -301,7 +302,7 @@ public sealed class ClipsViewModel : ObservableObject
     /// <summary>Opens the clip or screenshot in the app's player.</summary>
     internal void Watch(ClipItemViewModel clip) =>
         // Previous and next follow what the list shows; from the home page, a filtered out clip uses the whole library.
-        PlayerWindow.Open(this, clip, (_visible.Contains(clip) ? _visible : _all).ToList());
+        PlayerView.Open(this, clip, (_visible.Contains(clip) ? _visible : _all).ToList());
 
     /// <summary>Same, for a file that may have just been saved and is not in the list yet.</summary>
     internal void Watch(string path)
@@ -328,7 +329,7 @@ public sealed class ClipsViewModel : ObservableObject
     public event Action<string, bool>? EditSaved;
 
     internal void Edit(ClipItemViewModel clip) =>
-        EditorWindow.Open(_store.Current, clip.Path, (path, overwrote) => EditSaved?.Invoke(path, overwrote));
+        EditorView.Open(_store.Current, clip.Path, (path, overwrote) => EditSaved?.Invoke(path, overwrote));
 
     private void ApplyFilter()
     {

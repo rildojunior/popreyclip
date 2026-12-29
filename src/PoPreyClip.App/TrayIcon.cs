@@ -90,7 +90,8 @@ internal sealed class TrayIcon : IDisposable
             if (!_hintShown)
             {
                 _hintShown = true;
-                _icon.ShowBalloonTip(3000, "PoPreyClip continua aberto", "A captura de clipes segue na bandeja. Clique duas vezes no ícone para abrir.", Forms.ToolTipIcon.None);
+                OverlayNotice.Notify("PoPreyClip continua aberto", "A captura de clipes segue na bandeja.\nClique duas vezes no ícone para abrir.",
+                    visibleTime: TimeSpan.FromSeconds(5));
             }
         };
     }
@@ -99,7 +100,8 @@ internal sealed class TrayIcon : IDisposable
     {
         if (!_window.IsVisible || _window.WindowState == WindowState.Minimized)
         {
-            _icon.ShowBalloonTip(4000, "Nova versão do PoPreyClip", $"A versão {update.Version.ToString(3)} está disponível. Abra o app para atualizar.", Forms.ToolTipIcon.None);
+            OverlayNotice.Notify("Nova versão do PoPreyClip", $"A versão {update.Version.ToString(3)} está disponível.\nAbra o app para atualizar.",
+                visibleTime: TimeSpan.FromSeconds(6));
         }
     }
 

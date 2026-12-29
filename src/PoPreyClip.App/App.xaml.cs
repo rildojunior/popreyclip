@@ -47,8 +47,7 @@ public partial class App : Application
             if (error is not null)
             {
                 Log.Error(error);
-                MessageBox.Show($"Não foi possível instalar a atualização. O PoPreyClip vai abrir na versão anterior.\n\n{error}",
-                    "PoPreyClip", MessageBoxButton.OK, MessageBoxImage.Warning);
+                AppDialog.Error("Atualização não instalada", $"O PoPreyClip vai abrir na versão anterior.\n\n{error}");
             }
 
             Shutdown();
@@ -91,7 +90,7 @@ public partial class App : Application
         }
         catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or InvalidDataException)
         {
-            MessageBox.Show($"Não foi possível ler a configuração:\n\n{ex.Message}", "PoPreyClip", MessageBoxButton.OK, MessageBoxImage.Error);
+            AppDialog.Error("Não foi possível ler a configuração", ex.Message);
             Shutdown(1);
             return;
         }
@@ -101,6 +100,7 @@ public partial class App : Application
         _hotkeys = new HotkeyManager();
         _viewModel = new MainViewModel(_store, _session, _hotkeys, () => Dispatcher.InvokeAsync(ExitApplication));
 
+        WindowLook.PrepareResources(Resources.MergedDictionaries.FirstOrDefault() ?? Resources);
         var window = new MainWindow(_viewModel, _store);
         MainWindow = window;
 
@@ -339,7 +339,7 @@ public partial class App : Application
     private void OnUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         Log.Error($"Erro inesperado: {e.Exception}");
-        MessageBox.Show($"Ocorreu um erro inesperado:\n\n{e.Exception.Message}", "PoPreyClip", MessageBoxButton.OK, MessageBoxImage.Error);
         e.Handled = true;
+        AppDialog.Error("Ocorreu um erro inesperado", e.Exception.Message);
     }
 }
