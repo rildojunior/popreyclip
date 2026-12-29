@@ -48,7 +48,7 @@ Uma pasta para cada jogo, áudio separado por aplicativo e capturas de tela com 
 - ⌨️ **Atalhos configuráveis:** funcionam dentro do jogo, mesmo com Shift, Ctrl ou Alt segurados, e podem ser trocados nas configurações.
 - 🔔 **Aviso na tela e som:** ao salvar um clipe ou uma captura, um aviso verde aparece no canto superior direito por cima do jogo, sem tirar o foco, junto com um som curto. No clipe, os dois vêm no instante em que você aperta a tecla, enquanto o arquivo termina de ser salvo em segundo plano. Se algo der errado ao salvar, um aviso vermelho **Clipe não salvo** explica o motivo. Aviso e som podem ser trocados ou desligados.
 - 🔌 **Conexão com outros aplicativos (opcional):** um plugin do Stream Deck, o OBS ou um programa seu pode ver se a captura está ativa, qual jogo está aberto e quando um clipe é salvo, e também pedir clipes e capturas de tela. Vem desligada. Veja [como conectar](docs/INTEGRACAO.md).
-- 🪟 **Visual:** player e editor abrem em painéis dentro da janela. No Windows 11 com os efeitos de transparência ligados, o app fica translúcido; desligados, fica sólido.
+- 🪟 **Visual:** player e editor abrem em painéis dentro da janela, e as perguntas e os erros aparecem em avisos do próprio app. No Windows 11 (22H2 ou mais novo) com os efeitos de transparência ligados, o app fica translúcido; desligados, ou no Windows 10, fica sólido.
 - 🖥️ **Fica na bandeja:** ao fechar a janela, ele continua gravando ao lado do relógio.
 - 🚀 **Inicia com o Windows (opcional):** abre sozinho ao ligar o PC, já escondido na bandeja.
 - 🔄 **Atualização automática:** avisa quando sai uma versão nova e se atualiza com um clique.
@@ -57,18 +57,26 @@ Uma pasta para cada jogo, áudio separado por aplicativo e capturas de tela com 
 <table>
   <tr>
     <td><img src="docs/images/clipes.png" alt="Biblioteca de clipes"></td>
-    <td><img src="docs/images/editor.png" alt="Editor de clipes"></td>
+    <td><img src="docs/images/player.png" alt="Player assistindo um clipe de sinuca"></td>
   </tr>
   <tr>
     <td align="center"><b>Clipes:</b> tudo separado por jogo</td>
-    <td align="center"><b>Editor:</b> corte, recorte e volume de cada faixa</td>
+    <td align="center"><b>Player:</b> assista sem sair do app</td>
   </tr>
   <tr>
+    <td><img src="docs/images/editor.png" alt="Editor com um clipe de HELLDIVERS 2"></td>
     <td><img src="docs/images/audio.png" alt="Tela de áudio"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Editor:</b> corte, recorte e volume de cada faixa</td>
+    <td align="center"><b>Áudio:</b> volume e reforço de cada fonte</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/video.png" alt="Configurações de duração e qualidade do vídeo"></td>
     <td><img src="docs/images/configuracoes.png" alt="Configurações de atalhos e comando de voz"></td>
   </tr>
   <tr>
-    <td align="center"><b>Áudio:</b> volume e reforço de cada fonte</td>
+    <td align="center"><b>Vídeo:</b> duração e qualidade do clipe</td>
     <td align="center"><b>Atalhos e voz:</b> teclas e comando de voz</td>
   </tr>
 </table>
@@ -93,7 +101,7 @@ Não precisa instalar mais nada: o `.exe` já traz tudo o que o app usa, inclusi
 
 Dê dois cliques no `PoPreyClip.exe`. O app abre em espera e ativa a captura de clipes sozinho quando você abrir um jogo.
 
-Na primeira vez, ele baixa sozinho o [FFmpeg](https://ffmpeg.org/), o programa gratuito que faz a gravação (cerca de 110 MB, leva alguns segundos). Depois, o PoPreyClip mantém o FFmpeg atualizado junto com o app. Você não precisa instalar nada. O andamento aparece em **Configurações → Atualizações**.
+Na primeira vez, ele baixa sozinho o [FFmpeg](https://ffmpeg.org/), o programa gratuito que faz a gravação (cerca de 110 MB, leva alguns segundos). Depois, o PoPreyClip mantém o FFmpeg atualizado junto com o app, e testa cada versão nova com uma gravação curta antes de trocar: se ela não funcionar no seu PC, continua com a atual. Você não precisa instalar nada. O andamento aparece em **Configurações → Atualizações**.
 
 > **"O Windows protegeu o computador"?** O aviso aparece porque o app não tem assinatura digital paga. Clique em **Mais informações** e depois em **Executar assim mesmo**. O código é aberto e está todo neste repositório.
 
@@ -129,7 +137,7 @@ As capturas de tela vão para `...\<Nome do Jogo>\Screenshots\` e os clipes edit
 
 No mesmo cartão você troca o nome do assistente, adiciona comandos, escolhe a **Sensibilidade** (Rigorosa, Normal ou Flexível) e usa **Testar comando de voz** para ver o que o PoPreyClip entendeu e com qual confiança. O nome antes do comando evita que uma conversa normal salve um clipe sem querer.
 
-O reconhecimento é feito pelo [Whisper](https://github.com/ggml-org/whisper.cpp) (modelo tiny), no seu PC e sem internet, com o microfone escolhido na tela **Áudio**. Ele entende qualquer palavra, então o nome do assistente e os comandos podem ser gírias ou nomes inventados. Funciona com o jogo na frente e só escuta enquanto a captura de clipes está ativa. Para não pesar no jogo, ele só é acionado depois de falas curtas, de até 4 segundos: silêncio e conversas longas no chat de voz não gastam processador. Por isso, faça uma pausa curta antes e depois do comando: dito no meio de uma conversa sem pausa, ele não é ouvido. Quando uma fala parece um comando, ela é ouvida de novo de outro jeito, e o clipe só é salvo se as duas vezes concordarem: isso evita clipes salvos por engano no meio de uma conversa. Dois pedidos de clipe com menos de 2 segundos de diferença, pela voz ou pelo atalho, salvam um clipe só.
+O reconhecimento é feito pelo [Whisper](https://github.com/ggml-org/whisper.cpp) (modelo tiny), no seu PC e sem internet, com o microfone escolhido na tela **Áudio** (em **Auto**, acompanha a troca do microfone padrão do Windows). Ele entende qualquer palavra, então o nome do assistente e os comandos podem ser gírias ou nomes inventados. Funciona com o jogo na frente e só escuta enquanto a captura de clipes está ativa. Para não pesar no jogo, ele só é acionado depois de falas curtas, de até 4 segundos: silêncio e conversas longas no chat de voz não gastam processador. Por isso, faça uma pausa curta antes e depois do comando: dito no meio de uma conversa sem pausa, ele não é ouvido. Quando uma fala parece um comando, ela é ouvida de novo de outro jeito, e o clipe só é salvo se as duas vezes concordarem: isso evita clipes salvos por engano no meio de uma conversa. Dois pedidos de clipe com menos de 2 segundos de diferença, pela voz ou pelo atalho, salvam um clipe só.
 
 ### Tirar uma captura de tela
 
@@ -148,6 +156,21 @@ Também dá para **arrastar o cartão** direto para a janela do Discord, do What
 
 > O Discord sem Nitro aceita arquivos de até 20 MB. Um clipe de 1 minuto em 1080p passa disso: o PoPreyClip avisa quando o clipe é grande. Corte-o no editor, envie pelo WhatsApp ou use o Nitro.
 
+### Assistir um clipe ou uma captura
+
+Na tela **Clipes** (ou nos últimos clipes da tela **Início**), clique em **Assistir** num clipe ou em **Abrir** numa captura. O player abre dentro do app, com linha do tempo, volume, tela cheia, anterior e próximo, e os botões **Compartilhar** e **Editar**.
+
+| Tecla no player | Ação |
+|---|---|
+| `Espaço` | Reproduzir ou pausar |
+| `←` `→` | Voltar ou avançar 5 segundos |
+| `↑` `↓` | Volume |
+| `M` | Silenciar |
+| `F` | Tela cheia |
+| `Page Up` `Page Down` | Clipe anterior ou próximo |
+| `Ctrl+C` | Copiar o arquivo |
+| `Esc` | Fechar |
+
 ### Editar um clipe
 
 Na tela **Clipes**, clique em **Editar** no clipe. No editor:
@@ -157,6 +180,7 @@ Na tela **Clipes**, clique em **Editar** no clipe. No editor:
 - **Volume do áudio:** cada faixa tem a sua barra, de 0 a 200%, e o som muda na hora enquanto o vídeo toca. Em clipes gravados com tudo numa faixa só, aparece uma barra única.
 - **Juntar o áudio em uma faixa:** para enviar a lugares que só tocam a primeira faixa, como o WhatsApp.
 - **Salvar:** **Salvar como novo vídeo** cria `<nome>_edit.mp4` na pasta `Edits`, dentro da pasta do jogo, e o original continua intacto. **Substituir o original** só troca o arquivo depois que a edição termina sem erro.
+- **Fechar:** no **X** ou com **Esc**. Se houver edição não salva, o app pergunta se você quer salvar, descartar ou continuar editando.
 
 > O clipe editado sempre começa exatamente onde você marcou. Quando você corta só o final, sem recortar a imagem, o vídeo é copiado sem perder qualidade e fica pronto na hora. Se o início cai no meio do vídeo ou a imagem é recortada, o vídeo é recodificado pela placa de vídeo e leva alguns segundos.
 
@@ -308,7 +332,7 @@ Para quem quer mexer no projeto.
 **Requisitos:** [.NET 10 SDK](https://dotnet.microsoft.com/download) e FFmpeg.
 
 ```powershell
-git clone <url-deste-repositório>
+git clone https://github.com/rildojunior/popreyclip.git
 cd popreyclip
 
 # Rodar o app com interface
