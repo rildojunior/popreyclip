@@ -19,7 +19,7 @@ internal sealed class AudioPacer : IDisposable
     private const int MaxChunkFrames = AudioFormat.SampleRate / 10;
     private const int MaxLatencyBytes = AudioFormat.SampleRate * AudioFormat.BytesPerFrame * 150 / 1000;
 
-    private readonly IReadOnlyList<PcmFifo> _sources;
+    private readonly IReadOnlyList<SourceBuffer> _sources;
     private readonly IReadOnlyList<string> _sourceIds;
     private readonly IReadOnlyList<AudioTrackSpec> _tracks;
     private readonly IReadOnlyList<IAudioSink> _sinks;
@@ -29,7 +29,7 @@ internal sealed class AudioPacer : IDisposable
     private readonly float[] _levels;
 
     public AudioPacer(
-        IReadOnlyList<PcmFifo> sources,
+        IReadOnlyList<SourceBuffer> sources,
         IReadOnlyList<string> sourceIds,
         IReadOnlyList<AudioTrackSpec> tracks,
         IReadOnlyList<IAudioSink> sinks,
@@ -75,16 +75,9 @@ internal sealed class AudioPacer : IDisposable
 
             for (var s = 0; s < _sources.Count; s++)
             {
-                var fifo = _sources[s];
-                var excess = fifo.Available - bytes - MaxLatencyBytes;
-                if (excess > 0)
-                {
-                    // The device clock ran ahead of ours: drop the oldest audio to keep latency bounded.
-                    fifo.Drop(excess - excess % AudioFormat.BytesPerFrame);
-                }
-
-                var read = fifo.Read(sourceBuffers[s].AsSpan(0, bytes));
-                sourceBuffers[s].AsSpan(read, bytes - read).Clear();
+                // When a device clock runs ahead of ours, the oldest audio is dropped to keep latency bounded.
+                _sources[s].TrimTo(bytes + MaxLatencyBytes);
+                _sources[s].Read(sourceBuffers[s].AsSpan(0, bytes));
                 var level = AudioMath.Rms(sourceBuffers[s].AsSpan(0, bytes)) * gains[s];
                 if (level > Volatile.Read(ref _levels[s]))
                 {

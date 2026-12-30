@@ -68,10 +68,10 @@ internal sealed class AudioLevelMonitor : IDisposable
             {
                 var source = config.Audio.Sources.FirstOrDefault(s => s.Id.Equals(state.Runners[i].Id, StringComparison.OrdinalIgnoreCase));
                 var gain = source is null ? 0f : AudioMath.GainFromVolume(source.Volume, source.Enabled) * AudioMath.GainFromDecibels(source.GainDb);
-                var fifo = state.Runners[i].Fifo;
-                while (fifo.Available >= BlockBytes)
+                var audio = state.Runners[i].Audio;
+                while (audio.Available >= BlockBytes)
                 {
-                    fifo.Read(buffer);
+                    audio.Read(buffer);
                     var level = AudioMath.Rms(buffer) * gain;
                     if (level > Volatile.Read(ref state.Levels[i]))
                     {

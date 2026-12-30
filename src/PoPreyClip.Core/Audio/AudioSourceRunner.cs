@@ -14,29 +14,30 @@ internal abstract record CaptureTarget(string Description)
 }
 
 /// <summary>
-/// Keeps one configured audio source alive. On every tick it resolves the current target
-/// (game PID, app root PID, or microphone) and restarts capture when the target changes or fails,
+/// Keeps one configured audio source alive. On every tick it resolves the current targets
+/// (game PID, every open copy of an app, or microphone) and restarts capture when a target changes or fails,
 /// so capture follows a relevant process when it starts or exits.
 /// </summary>
 /// <param name="quiet">Logs only failures; used by the level preview, which starts and stops with the Audio page.</param>
 internal sealed class AudioSourceRunner(AudioSourceConfig source, GameDetector games, bool quiet = false) : IDisposable
 {
+    /// <summary>Copies of one app captured at the same time. More than two is already unusual.</summary>
+    private const int MaxTargets = 8;
+
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(10);
-    private WasapiCapture? _capture;
-    private CaptureTarget? _target;
-    private CaptureTarget? _failedTarget;
-    private DateTime _failedAt;
+    private readonly Dictionary<CaptureTarget, (WasapiCapture Capture, PcmFifo Input)> _captures = [];
+    private readonly Dictionary<CaptureTarget, DateTime> _failures = [];
 
     public string Id { get; } = source.Id;
 
     public string Name { get; } = source.Name;
 
-    /// <summary>About two seconds of audio; the pacer drains it every 10 ms.</summary>
-    public PcmFifo Fifo { get; } = new(AudioFormat.SampleRate * AudioFormat.BytesPerFrame * 2);
+    /// <summary>The captured audio; the pacer drains it every 10 ms.</summary>
+    public SourceBuffer Audio { get; } = new();
 
     public void Tick(IReadOnlyList<Win32.ProcessInfo> processes)
     {
-        CaptureTarget? desired;
+        IReadOnlyList<CaptureTarget> desired;
         try
         {
             desired = Resolve(processes);
@@ -47,81 +48,98 @@ internal sealed class AudioSourceRunner(AudioSourceConfig source, GameDetector g
             return;
         }
 
-        if (Equals(desired, _target) && _capture is { Faulted: false })
+        foreach (var (target, running) in _captures.ToList())
         {
-            return;
-        }
-
-        if (Equals(desired, _target) && _capture is null && Equals(desired, _failedTarget) && DateTime.UtcNow - _failedAt < RetryDelay)
-        {
-            return;
-        }
-
-        Stop();
-        _target = desired;
-        if (desired is null)
-        {
-            return;
-        }
-
-        try
-        {
-            _capture = desired switch
+            if (running.Capture.Faulted || !desired.Contains(target))
             {
-                CaptureTarget.Process p => AudioDevices.CreateProcessCapture(p.ProcessId, Fifo, desired.Description),
-                CaptureTarget.Device d => AudioDevices.CreateMicrophoneCapture(d.DeviceId, Fifo, desired.Description),
-                _ => throw new InvalidOperationException(),
-            };
-            _capture.Start();
-            _failedTarget = null;
-            if (!quiet)
-            {
-                Log.Info($"[{Name}] Capturando: {desired.Description}");
+                Stop(target);
             }
         }
-        catch (Exception ex) when (ex is COMException or TimeoutException or InvalidCastException or AggregateException)
+
+        foreach (var target in _failures.Keys.Where(t => !desired.Contains(t)).ToList())
         {
-            _capture?.Dispose();
-            _capture = null;
-            _failedTarget = desired;
-            _failedAt = DateTime.UtcNow;
-            Log.Warn($"[{Name}] Falha ao iniciar captura de {desired.Description}: {ex.GetBaseException().Message}");
+            _failures.Remove(target);
+        }
+
+        foreach (var target in desired)
+        {
+            if (!_captures.ContainsKey(target) &&
+                (!_failures.TryGetValue(target, out var failedAt) || DateTime.UtcNow - failedAt >= RetryDelay))
+            {
+                Start(target);
+            }
         }
     }
 
-    private CaptureTarget? Resolve(IReadOnlyList<Win32.ProcessInfo> processes)
+    private IReadOnlyList<CaptureTarget> Resolve(IReadOnlyList<Win32.ProcessInfo> processes)
     {
         if (Id.Equals(AudioSourceIds.GameAudio, StringComparison.OrdinalIgnoreCase))
         {
             var game = games.CurrentGame;
-            return game is null ? null : new CaptureTarget.Process(game.ProcessId, $"{game.DisplayName} (PID {game.ProcessId})");
+            return game is null ? [] : [new CaptureTarget.Process(game.ProcessId, $"{game.DisplayName} (PID {game.ProcessId})")];
         }
 
         if (Id.Equals(AudioSourceIds.Microphone, StringComparison.OrdinalIgnoreCase))
         {
             var device = AudioDevices.ResolveMicrophone(source.Device);
-            return device is null ? null : new CaptureTarget.Device(device.Id, device.Name);
+            return device is null ? [] : [new CaptureTarget.Device(device.Id, device.Name)];
         }
 
-        var pid = Win32.FindRootProcess(processes, Id);
-        return pid is null ? null : new CaptureTarget.Process(pid.Value, $"{Id} (PID {pid})");
+        return Win32.FindRootProcesses(processes, Id)
+            .Take(MaxTargets)
+            .Select(pid => new CaptureTarget.Process(pid, $"{Id} (PID {pid})"))
+            .ToList();
     }
 
-    private void Stop()
+    private void Start(CaptureTarget target)
     {
-        if (_capture is null)
+        var input = Audio.AddInput();
+        WasapiCapture? capture = null;
+        try
+        {
+            capture = target switch
+            {
+                CaptureTarget.Process p => AudioDevices.CreateProcessCapture(p.ProcessId, input, target.Description),
+                CaptureTarget.Device d => AudioDevices.CreateMicrophoneCapture(d.DeviceId, input, target.Description),
+                _ => throw new InvalidOperationException(),
+            };
+            capture.Start();
+            _captures[target] = (capture, input);
+            _failures.Remove(target);
+            if (!quiet)
+            {
+                Log.Info($"[{Name}] Capturando: {target.Description}");
+            }
+        }
+        catch (Exception ex) when (ex is COMException or TimeoutException or InvalidCastException or AggregateException)
+        {
+            capture?.Dispose();
+            Audio.RemoveInput(input);
+            _failures[target] = DateTime.UtcNow;
+            Log.Warn($"[{Name}] Falha ao iniciar captura de {target.Description}: {ex.GetBaseException().Message}");
+        }
+    }
+
+    private void Stop(CaptureTarget target)
+    {
+        if (!_captures.Remove(target, out var running))
         {
             return;
         }
 
-        _capture.Dispose();
-        _capture = null;
-        Fifo.Clear();
+        running.Capture.Dispose();
+        Audio.RemoveInput(running.Input);
         if (!quiet)
         {
             Log.Info($"[{Name}] Captura parada.");
         }
     }
 
-    public void Dispose() => Stop();
+    public void Dispose()
+    {
+        foreach (var target in _captures.Keys.ToList())
+        {
+            Stop(target);
+        }
+    }
 }

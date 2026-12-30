@@ -61,7 +61,7 @@ internal sealed class RecordingPipeline : IDisposable
             }
 
             pacer = new AudioPacer(
-                runners.Select(r => r.Fifo).ToList(),
+                runners.Select(r => r.Audio).ToList(),
                 runners.Select(r => r.Id).ToList(),
                 tracks,
                 sinks.Cast<IAudioSink>().ToList(),

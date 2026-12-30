@@ -206,6 +206,32 @@ public class RecordingTests
     }
 
     [Fact]
+    public void Finds_every_open_copy_of_an_app_once()
+    {
+        List<Win32.ProcessInfo> processes =
+        [
+            new(200, 10, "Discord.exe"),
+            new(201, 200, "Discord.exe"),
+            // Another version opened on its own; its parent is already gone.
+            new(300, 999, "Discord.exe"),
+            // Started by the first copy through a helper: already part of its process tree.
+            new(210, 200, "Helper.exe"),
+            new(211, 210, "Discord.exe"),
+        ];
+
+        Assert.Equal([200, 300], Win32.FindRootProcesses(processes, "discord.exe"));
+        Assert.Empty(Win32.FindRootProcesses(processes, "Spotify.exe"));
+    }
+
+    [Fact]
+    public void Process_ids_reused_in_a_loop_still_give_one_root()
+    {
+        List<Win32.ProcessInfo> processes = [new(5, 6, "Discord.exe"), new(6, 5, "Discord.exe")];
+
+        Assert.Equal([5], Win32.FindRootProcesses(processes, "Discord.exe"));
+    }
+
+    [Fact]
     public void Config_round_trips_and_clamps_values()
     {
         var path = Path.Combine(Path.GetTempPath(), $"popreyclip-{Guid.NewGuid():N}.json");

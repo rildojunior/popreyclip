@@ -80,4 +80,32 @@ public class AudioTests
         var only = Assert.Single(tracks);
         Assert.Equal([0, 1, 2], only.SourceIndexes);
     }
+
+    [Fact]
+    public void Source_buffer_mixes_every_copy_of_an_app()
+    {
+        static byte[] Pcm(params short[] samples) => System.Runtime.InteropServices.MemoryMarshal.AsBytes(samples.AsSpan()).ToArray();
+        var buffer = new SourceBuffer();
+        var silent = buffer.AddInput();
+        var talking = buffer.AddInput();
+        var output = new byte[8];
+
+        // The first copy sends nothing, which must not hide the second one.
+        talking.Write(Pcm(100, -100));
+        Assert.Equal(4, buffer.Available);
+        buffer.Read(output);
+        Assert.Equal(Pcm(100, -100, 0, 0), output);
+
+        silent.Write(Pcm(30000, -30000, 5, 6));
+        talking.Write(Pcm(30000, -30000));
+        buffer.Read(output);
+        Assert.Equal(Pcm(short.MaxValue, short.MinValue, 5, 6), output);
+
+        buffer.RemoveInput(talking);
+        talking.Write(Pcm(1, 1));
+        silent.Write(Pcm(1, 2, 3, 4));
+        buffer.TrimTo(4);
+        buffer.Read(output);
+        Assert.Equal(Pcm(3, 4, 0, 0), output);
+    }
 }

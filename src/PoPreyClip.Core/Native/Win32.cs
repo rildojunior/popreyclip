@@ -428,16 +428,51 @@ internal static class Win32
     /// Finds the top-most process of an app with the given executable name, e.g. the main Discord.exe
     /// whose children (voice, renderer) share its name. Capturing its process tree gets every child.
     /// </summary>
-    public static int? FindRootProcess(IReadOnlyList<ProcessInfo> processes, string exeName)
+    public static int? FindRootProcess(IReadOnlyList<ProcessInfo> processes, string exeName) =>
+        FindRootProcesses(processes, exeName) is { Count: > 0 } roots ? roots[0] : null;
+
+    /// <summary>
+    /// Every separate copy of an app that is running, by its top-most process. Two versions of the same app can be
+    /// open at once, and only one of them may be playing sound. A copy started by another one is left out, because
+    /// the process tree of the first already includes it.
+    /// </summary>
+    public static IReadOnlyList<int> FindRootProcesses(IReadOnlyList<ProcessInfo> processes, string exeName)
     {
-        var matches = processes.Where(p => string.Equals(p.ExeName, exeName, StringComparison.OrdinalIgnoreCase)).ToList();
+        var matches = processes
+            .Where(p => string.Equals(p.ExeName, exeName, StringComparison.OrdinalIgnoreCase))
+            .Select(p => p.ProcessId)
+            .Order()
+            .ToList();
         if (matches.Count == 0)
         {
-            return null;
+            return [];
         }
 
-        var ids = matches.Select(p => p.ProcessId).ToHashSet();
-        var roots = matches.Where(p => !ids.Contains(p.ParentProcessId)).OrderBy(p => p.ProcessId).ToList();
-        return (roots.Count > 0 ? roots[0] : matches[0]).ProcessId;
+        var ids = matches.ToHashSet();
+        var parents = new Dictionary<int, int>();
+        foreach (var process in processes)
+        {
+            parents[process.ProcessId] = process.ParentProcessId;
+        }
+
+        var roots = matches.Where(id => !HasAncestorIn(id)).ToList();
+        return roots.Count > 0 ? roots : [matches[0]];
+
+        bool HasAncestorIn(int id)
+        {
+            // Windows reuses process ids, so the parent links can form a loop.
+            var visited = new HashSet<int> { id };
+            while (parents.TryGetValue(id, out var parent) && visited.Add(parent))
+            {
+                if (ids.Contains(parent))
+                {
+                    return true;
+                }
+
+                id = parent;
+            }
+
+            return false;
+        }
     }
 }
